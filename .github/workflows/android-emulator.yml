@@ -99,6 +99,14 @@ jobs:
             echo '--- Android platform tools ---'
             adb version
           } | tee app/build/emulator-diagnostics/host-preflight.txt
+      - name: Ensure Linux emulator runtime
+        run: |
+          # QEMU links PulseAudio even when launched with -noaudio.
+          if ! ldconfig -p | grep -F 'libpulse.so.0 ' >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install --yes --no-install-recommends libpulse0
+          fi
+          ldconfig -p | grep -F 'libpulse.so.0 '
       - name: Provision and verify emulator packages
         run: |
           python3 scripts/prepare_android_emulator.py \
