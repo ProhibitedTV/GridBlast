@@ -325,7 +325,7 @@ class GridBlastUiTest {
         compose.onNodeWithTag("undo-button").performClick()
         compose.onNodeWithTag("score-value").assertTextEquals("0")
         compose.onNodeWithTag("status-message").assertTextEquals(
-            "Drag a shape to the board, or tap to select",
+            "Move undone. Board and tray restored.",
         )
     }
 
@@ -341,7 +341,7 @@ class GridBlastUiTest {
         compose.onNodeWithTag("undo-button").performClick()
         compose.onNodeWithTag("score-value").assertTextEquals("0")
         compose.onNodeWithTag("status-message").assertTextEquals(
-            "Drag a shape to the board, or tap to select",
+            "Move undone. Board and tray restored.",
         )
     }
 
@@ -667,6 +667,7 @@ class GridBlastUiTest {
         compose.onNodeWithTag("confirm-restart").performClick()
         compose.onNodeWithTag("score-value").assertTextEquals("0")
         compose.onNodeWithTag("best-score-value").assertTextEquals(score.toString())
+        compose.onNodeWithTag("status-message").assertTextEquals("New game started. Best score kept.")
     }
 
     @Test

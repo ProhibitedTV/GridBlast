@@ -148,7 +148,7 @@ fun GridBlastApp() {
         mutableStateOf(preferences.getBoolean("motion_enabled", true))
     }
     var flashCells by remember { mutableStateOf<Set<Int>>(emptySet()) }
-    // Transient points feedback is never saved to game progress.
+    // Transient turn feedback is never saved to game progress.
     var placementMessage by remember { mutableStateOf("") }
     var placementSequence by remember { mutableIntStateOf(0) }
     var invalidDropMessage by remember { mutableStateOf("") }
@@ -165,8 +165,8 @@ fun GridBlastApp() {
             flashCells = emptySet()
         }
     }
-    // Quick successive moves restart the timer: earlier feedback cannot
-    // dismiss the newest score announcement. Works with animations disabled.
+    // Quick successive actions restart the timer: earlier feedback cannot
+    // dismiss the newest announcement. Works with animations disabled.
     LaunchedEffect(placementSequence) {
         if (placementSequence > 0) {
             delay(1800)
@@ -202,7 +202,8 @@ fun GridBlastApp() {
         activeDrag = null
         confirmRestart = false
         flashCells = emptySet()
-        placementMessage = ""
+        placementMessage = "New game started. Best score kept."
+        placementSequence++
         invalidDropMessage = ""
         persist(history)
     }
@@ -214,7 +215,8 @@ fun GridBlastApp() {
         suggestedMove = null
         activeDrag = null
         flashCells = emptySet()
-        placementMessage = ""
+        placementMessage = "Move undone. Board and tray restored."
+        placementSequence++
         invalidDropMessage = ""
         persist(history)
     }
