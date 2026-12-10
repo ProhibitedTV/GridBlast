@@ -465,11 +465,13 @@ fun GridBlastApp() {
                                 onSelect = {
                                     suggestedMove = null
                                     invalidDropMessage = ""
+                                    placementMessage = ""
                                     selectedSlot = if (selectedSlot == slot) -1 else slot
                                 },
                                 onDragPoint = { point ->
                                     suggestedMove = null
                                     invalidDropMessage = ""
+                                    placementMessage = ""
                                     selectedSlot = slot
                                     activeDrag = ActiveDrag(slot, point)
                                 },
@@ -615,9 +617,27 @@ private fun Board(
 ) {
     val board = game.board
     val selectedPiece = game.tray.getOrNull(selectedSlot)
-    val previewCells = if (previewPiece != null && previewCell != null) {
-        previewPiece.cells.map { Cell(it.row + previewCell.row, it.col + previewCell.col) }.toSet()
-    } else emptySet()
+    // A clear animation or pointer update should not re-run the full-board
+    // placement analysis for all 64 anchors. Cache only pure derived data.
+    val legalAnchors = remember(board, selectedPiece, game.gameOver) {
+        List(GameEngine.SIZE * GameEngine.SIZE) { index ->
+            !game.gameOver && selectedPiece != null &&
+                GameEngine.canPlace(board, selectedPiece, index / GameEngine.SIZE, index % GameEngine.SIZE)
+        }
+    }
+    val tapAnalyses = remember(game, selectedSlot, showLegalAnchors) {
+        if (!showLegalAnchors) emptyList() else
+            List(GameEngine.SIZE * GameEngine.SIZE) { index ->
+                if (legalAnchors[index]) {
+                    GameEngine.analyze(game, selectedSlot, index / GameEngine.SIZE, index % GameEngine.SIZE)
+                } else null
+            }
+    }
+    val previewCells = remember(previewPiece, previewCell) {
+        if (previewPiece != null && previewCell != null) {
+            previewPiece.cells.map { Cell(it.row + previewCell.row, it.col + previewCell.col) }.toSet()
+        } else emptySet()
+    }
 
     Column(
         modifier = modifier
@@ -632,13 +652,10 @@ private fun Board(
                     val isPreview = Cell(row, col) in previewCells
                     val willClear = row * GameEngine.SIZE + col in previewClears
                     val isPreviewAnchor = previewCell != null && previewCell.row == row && previewCell.col == col
-                    val placeable = selectedPiece != null &&
-                        GameEngine.canPlace(board, selectedPiece, row, col)
-                    // Only calculate scoring targets for a manually selected
-                    // shape. A drag or HINT keeps its own exact preview.
-                    val tapAnalysis = if (showLegalAnchors && placeable) {
-                        GameEngine.analyze(game, selectedSlot, row, col)
-                    } else null
+                    val index = row * GameEngine.SIZE + col
+                    val placeable = legalAnchors[index]
+                    // A drag or HINT keeps its own exact preview.
+                    val tapAnalysis = tapAnalyses.getOrNull(index)
                     val clearLines = tapAnalysis?.linesCleared ?: 0
                     val clearPoints = tapAnalysis?.points ?: 0
                     val scoringAnchor = clearLines > 0
