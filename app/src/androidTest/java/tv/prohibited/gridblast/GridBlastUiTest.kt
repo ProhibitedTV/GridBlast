@@ -61,6 +61,48 @@ class GridBlastUiTest {
         compose.onNodeWithTag("home-title").assertIsDisplayed().assertTextEquals("GridBlast")
         compose.onNodeWithTag("home-continue").assertDoesNotExist()
         compose.onNodeWithTag("home-classic").performScrollTo().performClick()
+        // Wait for the gameplay composition (including its BackHandler) to be installed.
+        compose.onNodeWithTag("game-board").assertIsDisplayed()
+    }
+
+    @Test
+    fun homeOptionsAndBestScoreAreAvailableWithoutStartingASave() {
+        // freshGame enters Classic without writing a session; return to the menu.
+        compose.waitForIdle()
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithTag("home-title").assertIsDisplayed()
+        compose.onNodeWithTag("home-continue").assertDoesNotExist()
+        compose.onNodeWithTag("home-best-score").performScrollTo().assertTextEquals("Best score: 0")
+        compose.onNodeWithTag("home-options").performScrollTo().performClick()
+        compose.onNodeWithTag("sound-switch").assertIsOff()
+        compose.onNodeWithTag("options-done-button").performClick()
+        compose.onNodeWithTag("home-continue").assertDoesNotExist()
+        compose.onNodeWithTag("home-classic").performScrollTo().assertIsDisplayed().assertIsEnabled()
+    }
+
+    @Test
+    fun titleInstructionsReturnToTitleWithoutCreatingASavedGame() {
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithTag("home-help").performScrollTo().performClick()
+        compose.onNodeWithText("Fill rows or columns").assertIsDisplayed()
+        compose.onNodeWithTag("sound-switch").assertDoesNotExist()
+        compose.onNodeWithTag("how-to-play-close-button").performClick()
+        compose.onNodeWithTag("home-continue").assertDoesNotExist()
+        compose.onNodeWithTag("home-classic").performScrollTo().assertIsEnabled()
+    }
+
+    @Test
+    fun optionsMainMenuPreservesTheBoardAndUndo() {
+        loadFixture(listOf(0, 9, 1))
+        compose.onNodeWithTag("tray-slot-0").performClick()
+        compose.onNodeWithTag("board-cell-0-0").performClick()
+        compose.onNodeWithTag("options-button").performClick()
+        compose.onNodeWithTag("options-main-menu").performScrollTo().performClick()
+        compose.onNodeWithTag("home-saved-score").performScrollTo().assertTextEquals("Saved score: 1")
+        compose.onNodeWithTag("home-continue").performScrollTo().performClick()
+        compose.onNodeWithTag("score-value").assertTextEquals("1")
+        compose.onNodeWithTag("tray-slot-0").assertContentDescriptionEquals("Empty shape slot")
+        compose.onNodeWithTag("undo-button").assertIsEnabled()
     }
 
     @Test
@@ -70,6 +112,8 @@ class GridBlastUiTest {
         compose.onNodeWithTag("board-cell-0-0").performClick()
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithTag("home-title").assertIsDisplayed()
+        compose.onNodeWithTag("home-saved-score").performScrollTo().assertTextEquals("Saved score: 1")
+        compose.onNodeWithTag("home-best-score").performScrollTo().assertTextEquals("Best score: 1")
         compose.onNodeWithTag("home-classic").performScrollTo().performClick()
         compose.onNodeWithTag("cancel-restart").performClick()
         compose.onNodeWithTag("home-continue").performScrollTo().performClick()
