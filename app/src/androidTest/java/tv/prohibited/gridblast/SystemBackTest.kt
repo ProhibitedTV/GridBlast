@@ -14,6 +14,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Rule
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
 import org.junit.Test
 import org.junit.runner.RunWith
 import tv.prohibited.gridblast.game.GameEngine
@@ -22,21 +24,28 @@ import tv.prohibited.gridblast.game.GameStateCodec
 
 @RunWith(AndroidJUnit4::class)
 class SystemBackTest {
+    private val compose = createAndroidComposeRule<MainActivity>()
+
+    // Start the real Activity with the fixture already present. Recreating it after
+    // launch can leave window focus with the old test Activity on some CI emulators.
     @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    val rules: RuleChain = RuleChain.outerRule(object : ExternalResource() {
+        override fun before() {
+            val state = GameState(
+                board = List(64) { 0 },
+                tray = listOf(0, 9, 1).map { GameEngine.pieceFromId(it) },
+                score = 0,
+            )
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            check(
+                context.getSharedPreferences("gridblast", Context.MODE_PRIVATE)
+                    .edit().clear().putString("session_v1", GameStateCodec.encode(state)).commit(),
+            ) { "Could not seed GridBlast's saved game before launching MainActivity" }
+        }
+    }).around(compose)
 
     @Test
     fun backClosesOptionsBeforeReturningHomeAndKeepsSavedMove() {
-        val state = GameState(
-            board = List(64) { 0 },
-            tray = listOf(0, 9, 1).map { GameEngine.pieceFromId(it) },
-            score = 0,
-        )
-        compose.activityRule.scenario.onActivity {
-            it.getSharedPreferences("gridblast", Context.MODE_PRIVATE)
-                .edit().clear().putString("session_v1", GameStateCodec.encode(state)).commit()
-        }
-        compose.activityRule.scenario.recreate()
         compose.onNodeWithTag("home-continue").performScrollTo().performClick()
         compose.onNodeWithTag("tray-slot-0").performClick()
         compose.onNodeWithTag("board-cell-0-0").performClick()
