@@ -121,13 +121,18 @@ else
   exit 1
 fi
 
+# Preserve failing adb output, including Package Manager messages on stdout.
+# Capture only text commands; never put the binary screenshot in this log.
+. scripts/emulator-test-diagnostics.sh
+printf 'post-gradle-install\n' > "$diag/phase.txt"
+
 # Capture actual rendered app pixels for manual layout review. This is an
 # emulator screenshot, not a fabricated UI or a physical-device/store capture.
 # Reinstall because Gradle instrumentation can uninstall the tested APK.
 pkg=tv.prohibited.gridblast
 apk=app/build/outputs/apk/debug/app-debug.apk
 test -s "$apk"
-adb install -r "$apk" >/dev/null
+record_required_adb "$diag/post-gradle-adb.log" install -r "$apk" >/dev/null
 mkdir -p app/build/emulator-screenshots
 
 # Install the real test APK and run two named tests in separate instrumentation
@@ -138,7 +143,7 @@ test_apk="$(find app/build/outputs/apk/androidTest -type f -name '*-androidTest.
   echo "Instrumentation APK not found; cannot test process-death recovery" >&2
   exit 1
 }
-adb install -r "$test_apk" >/dev/null
+record_required_adb "$diag/post-gradle-adb.log" install -r "$test_apk" >/dev/null
 
 recovery_test=tv.prohibited.gridblast.GameProcessRecoveryTest
 runner="$pkg.test/androidx.test.runner.AndroidJUnitRunner"
@@ -159,7 +164,8 @@ run_recovery_phase() {
 }
 
 PROFILE="$1"
-adb shell pm clear "$pkg" >/dev/null
+printf 'process-recovery\n' > "$diag/phase.txt"
+record_required_adb "$diag/post-gradle-adb.log" shell pm clear "$pkg" >/dev/null
 
 # The prepare test intentionally DOES NOT finish: its Compose activity stays
 # alive until the host force-stops the Android app process. Only its on-device
@@ -196,7 +202,7 @@ before_pid="$(adb shell pidof "$pkg" | tr -d '\r')"
   exit 1
 }
 echo "Force-stopping live GridBlast process PID $before_pid"
-adb shell am force-stop "$pkg"
+record_required_adb "$diag/post-gradle-adb.log" shell am force-stop "$pkg"
 # Do not wait for success from the intentionally aborted prepare invocation.
 kill "$prepare_host_pid" 2>/dev/null || true
 wait "$prepare_host_pid" 2>/dev/null || true
@@ -208,8 +214,9 @@ after_pid="$(adb shell pidof "$pkg" 2>/dev/null | tr -d '\r' || true)"
 run_recovery_phase verify verifySavedTurnAfterForceStopAndUndo
 
 # Reset the now-verified test fixture before capturing the normal launch screenshot.
-adb shell pm clear "$pkg" >/dev/null
-adb shell am start -W -n "$pkg/.MainActivity"
+printf 'relaunch-and-capture\n' > "$diag/phase.txt"
+record_required_adb "$diag/post-gradle-adb.log" shell pm clear "$pkg" >/dev/null
+record_required_adb "$diag/post-gradle-adb.log" shell am start -W -n "$pkg/.MainActivity"
 sleep 2
 
 # A reproducible, real input-event stress case with system animations enabled.
@@ -227,8 +234,8 @@ fi
 # Test an Android OS force-stop followed by a true cold process launch.
 # This checks startup survival, not that a completed turn survives process death;
 # instrumentation separately checks lifecycle/save/Undo behavior.
-adb shell am force-stop "$pkg"
-adb shell am start -W -n "$pkg/.MainActivity" > "app/build/emulator-screenshots/GridBlast-relaunch-${1}.txt"
+record_required_adb "$diag/post-gradle-adb.log" shell am force-stop "$pkg"
+record_required_adb "$diag/post-gradle-adb.log" shell am start -W -n "$pkg/.MainActivity" > "app/build/emulator-screenshots/GridBlast-relaunch-${1}.txt"
 sleep 2
 pid="$(adb shell pidof "$pkg" | tr -d '\r')"
 [ -n "$pid" ] || {
@@ -238,7 +245,7 @@ pid="$(adb shell pidof "$pkg" | tr -d '\r')"
 }
 echo "Cold process relaunch survived on ${1}: PID ${pid}"
 screenshot="app/build/emulator-screenshots/GridBlast-api${ANDROID_API_LEVEL:-unknown}-${1}.png"
-adb exec-out screencap -p > "$screenshot"
+adb exec-out screencap -p > "$screenshot" 2>> "$diag/post-gradle-adb.log"
 python3 - "$screenshot" <<'PY'
 import struct
 import sys

@@ -1,9 +1,11 @@
 """Pure Python regressions for advisory Android emulator failure triage."""
+import os
+import subprocess
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from report_emulator_ci import classify, failing_test_cases
+from report_emulator_ci import classify, failing_test_cases, read_failure_evidence
 
 
 class EmulatorFailureTriageTest(unittest.TestCase):
@@ -47,6 +49,60 @@ class EmulatorFailureTriageTest(unittest.TestCase):
     def test_cancelled_is_never_called_passed(self):
         label, _ = classify("cancelled", "", "")
         self.assertEqual(label, "not evaluated")
+
+    def test_post_gradle_failure_uses_named_logs_and_not_teardown(self):
+        with TemporaryDirectory() as temp:
+            diagnostics = Path(temp) / "emulator-diagnostics"
+            screenshots = Path(temp) / "emulator-screenshots"
+            diagnostics.mkdir()
+            screenshots.mkdir()
+            (diagnostics / "gradle-connected-test.log").write_text("BUILD SUCCESSFUL")
+            (diagnostics / "post-run.txt").write_text("no devices/emulators found")
+            log, names = read_failure_evidence(diagnostics, screenshots)
+            self.assertEqual(names, ["gradle-connected-test.log"])
+            self.assertEqual(classify("failure", "process-recovery", log)[0], "unclassified failure")
+
+            (diagnostics / "post-gradle-adb.log").write_text(
+                "Failure calling service package: Broken pipe (32)"
+            )
+            log, _ = read_failure_evidence(diagnostics, screenshots)
+            self.assertEqual(classify("failure", "post-gradle-install", log)[0],
+                             "likely infrastructure (adb/package service)")
+
+            (screenshots / "GridBlast-upgrade-verify.txt").write_text(
+                "FAILURES!!!\nTests run: 1,  Failures: 1"
+            )
+            log, names = read_failure_evidence(diagnostics, screenshots)
+            self.assertIn("GridBlast-upgrade-verify.txt", names)
+            self.assertEqual(classify("failure", "apk-upgrade", log)[0], "test assertion failure")
+
+    def test_explicit_junit_failure_even_if_phase_marker_missing(self):
+        self.assertEqual(classify("failure", "", "", 1)[0], "test assertion failure")
+
+    def test_required_adb_captures_stdout_failure_and_preserves_exit_status(self):
+        helper = Path(__file__).with_name("emulator-test-diagnostics.sh")
+        with TemporaryDirectory() as temp:
+            mock = Path(temp) / "adb"
+            mock.write_text(
+                '#!/bin/sh\nif [ "$1" = good ]; then echo ok; echo note >&2; exit 0; fi\n'
+                'echo "Failure calling service package: Broken pipe (32)"; exit 7\n'
+            )
+            mock.chmod(0o755)
+            log = Path(temp) / "adb.log"
+            for invocation, expected in (("good", 0), ("install", 7)):
+                result = subprocess.run(
+                    ["sh", "-c", '. "$1"; record_required_adb "$2" "$3"', "sh",
+                     str(helper), str(log), invocation],
+                    env={**os.environ, "PATH": temp + os.pathsep + os.environ["PATH"]},
+                    capture_output=True, text=True, timeout=5,
+                )
+                self.assertEqual(result.returncode, expected)
+                if not expected:
+                    self.assertEqual(result.stdout, "ok\n")
+                    self.assertEqual(result.stderr, "note\n")
+                    self.assertFalse(log.exists())
+            self.assertIn("adb install (exit 7)", log.read_text())
+            self.assertIn("Broken pipe (32)", log.read_text())
 
     def test_junit_xml_counts_real_failed_cases(self):
         with TemporaryDirectory() as temp:

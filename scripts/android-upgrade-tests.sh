@@ -9,7 +9,9 @@ pkg=tv.prohibited.gridblast
 runner="$pkg.test/androidx.test.runner.AndroidJUnitRunner"
 test_class=tv.prohibited.gridblast.GameProcessRecoveryTest
 out=app/build/emulator-screenshots
-mkdir -p "$out"
+diag=app/build/emulator-diagnostics
+mkdir -p "$out" "$diag"
+. scripts/emulator-test-diagnostics.sh
 # APKs are deliberately retained only in the runner's private temp dir.
 # Artifact upload includes logs and genuine screenshot, NEVER APKs or signing keys.
 : "${RUNNER_TEMP:?Required isolated GitHub Actions runner}"
@@ -64,9 +66,9 @@ echo "Two APKs verified: same CI-only signer, versions 10001 -> 10002."
 
 # Begin from A with a clean fixture. This is the ONLY pm clear call: no data
 # clear, uninstall or backup restore is allowed across the A -> B upgrade.
-adb install -r "$a" > "$out/GridBlast-upgrade-install-A.log"
-adb install -r "$workdir/GridBlast-upgrade-A-tests.apk" > "$out/GridBlast-upgrade-test-install.log"
-adb shell pm clear "$pkg" > "$out/GridBlast-upgrade-initial-clear.log"
+record_required_adb "$diag/post-gradle-adb.log" install -r "$a" > "$out/GridBlast-upgrade-install-A.log"
+record_required_adb "$diag/post-gradle-adb.log" install -r "$workdir/GridBlast-upgrade-A-tests.apk" > "$out/GridBlast-upgrade-test-install.log"
+record_required_adb "$diag/post-gradle-adb.log" shell pm clear "$pkg" > "$out/GridBlast-upgrade-initial-clear.log"
 
 # The prepare phase exercises the app UI to PLACE a real move, checks on-disk
 # session and Undo via its real codecs, writes an fsynced readiness marker and
@@ -100,7 +102,7 @@ fi
 old_pid="$(adb shell pidof "$pkg" | tr -d '\r')"
 [ -n "$old_pid" ] || { echo "Game not running before APK upgrade" >&2; exit 1; }
 echo "Installing B over ACTIVE A PID $old_pid, without clearing app data"
-adb install -r "$b" > "$out/GridBlast-upgrade-install-B.log"
+record_required_adb "$diag/post-gradle-adb.log" install -r "$b" > "$out/GridBlast-upgrade-install-B.log"
 grep -Fx 'Success' "$out/GridBlast-upgrade-install-B.log" >/dev/null || {
   cat "$out/GridBlast-upgrade-install-B.log"
   echo "Android package manager refused in-place update" >&2
@@ -128,7 +130,7 @@ grep -F 'OK (1 test)' "$verify_log" >/dev/null || {
 # Actual running upgraded APK screenshot (not a marketing image).
 adb shell am start -W -n "$pkg/.MainActivity" > "$out/GridBlast-upgrade-launch-B.txt"
 sleep 2
-adb exec-out screencap -p > "$out/GridBlast-upgrade-B-live.png"
+adb exec-out screencap -p > "$out/GridBlast-upgrade-B-live.png" 2>> "$diag/post-gradle-adb.log"
 python3 - "$out/GridBlast-upgrade-B-live.png" <<'PY'
 import struct
 import sys

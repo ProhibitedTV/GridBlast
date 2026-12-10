@@ -28,6 +28,7 @@ ASSERTION_SIGNATURES = (
     re.compile(r"\bAssertionFailedError:", re.I),
     re.compile(r"\bComposeNotIdleException:", re.I),
     re.compile(r"\bComposeTimeoutException:", re.I),
+    re.compile(r"^Tests run: [0-9]+,\s+Failures: [1-9][0-9]*", re.M),
 )
 
 
@@ -57,15 +58,15 @@ def classify(outcome: str, phase: str, log: str, failed_tests: int = 0) -> tuple
         return "not evaluated", "The action did not complete; do not interpret this as a test pass."
     if outcome != "failure":
         return "unclassified", "The emulator action has no final failure or success result."
-    if not phase:
-        return (
-            "likely infrastructure (setup/boot)",
-            "The GridBlast test script never started. Inspect system-image download, emulator provisioning and cold boot in the action log.",
-        )
     if failed_tests or any(sig.search(log) for sig in ASSERTION_SIGNATURES):
         return (
             "test assertion failure",
             "A JUnit failure or assertion is recorded. Treat this as a test regression until investigated; do not auto-retry it away.",
+        )
+    if not phase:
+        return (
+            "likely infrastructure (setup/boot)",
+            "The GridBlast test script never started. Inspect system-image download, emulator provisioning and cold boot in the action log.",
         )
     if any(sig.search(log) for sig in INFRA_SIGNATURES):
         return (
@@ -79,8 +80,27 @@ def classify(outcome: str, phase: str, log: str, failed_tests: int = 0) -> tuple
         )
     return (
         "unclassified failure",
-        "The test runner started, but evidence does not identify an assertion or known infrastructure signature. Investigate before choosing a rerun.",
+        "Available test evidence does not identify an assertion or known infrastructure signature. Investigate before choosing a rerun.",
     )
+
+
+def read_failure_evidence(directory: Path, screenshots: Path) -> tuple[str, list[str]]:
+    # Read only test-owned logs. post-run.txt is collected after emulator
+    # teardown; "no devices" there does not explain a preceding test failure.
+    paths = [
+        directory / "adb-readiness.txt",
+        directory / "gradle-connected-test.log",
+        directory / "post-gradle-adb.log",
+        *sorted(screenshots.glob("GridBlast-process-recovery-*.txt")),
+        screenshots / "GridBlast-upgrade-prepare.txt",
+        screenshots / "GridBlast-upgrade-verify.txt",
+    ]
+    logs, names = [], []
+    for path in paths:
+        if path.is_file():
+            logs.append(path.read_text(encoding="utf-8", errors="replace"))
+            names.append(path.name)
+    return "\n".join(logs), names
 
 
 def main() -> None:
@@ -95,8 +115,7 @@ def main() -> None:
     directory.mkdir(parents=True, exist_ok=True)
     phase_file = directory / "phase.txt"
     phase = phase_file.read_text(encoding="utf-8").strip() if phase_file.exists() else ""
-    test_log = directory / "gradle-connected-test.log"
-    log = test_log.read_text(encoding="utf-8", errors="replace") if test_log.exists() else ""
+    log, evidence_names = read_failure_evidence(directory, directory.parent / "emulator-screenshots")
     assertion_count = failing_test_cases(Path("app/build"))
     label, details = classify(args.outcome, phase, log, assertion_count)
 
@@ -105,6 +124,7 @@ def main() -> None:
         f"- **Action outcome:** {args.outcome} (unchanged by diagnostics)\n"
         f"- **Advisory classification:** {label}\n"
         f"- **Last recorded phase:** {phase or 'script not started'}\n"
+        f"- **Logs examined:** {', '.join(evidence_names) or 'none'}\n"
         f"- **JUnit test cases with explicit failures/errors:** {assertion_count}\n\n"
         f"{details}\n\n"
         "The full emulator action log remains the source of truth. "
