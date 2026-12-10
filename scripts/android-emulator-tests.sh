@@ -145,13 +145,43 @@ sh scripts/verify-gradle-wrapper.sh
 printf 'ui-tests\n' > "$diag/phase.txt"
 # Keep the full Gradle log for diagnostics and expose a bounded tail in Actions.
 # Any test assertion, test runner or adb failure still fails the job.
+# Sample while the emulator is still owned by this job; post-action adb may
+# only see normal runner teardown. No process arguments or raw dumps are saved.
+sample_emulator() {
+  {
+    date -u
+    ps -eo pid,ppid,rss,stat,comm | awk 'NR == 1 || $5 ~ /^(qemu|emulator)/'
+    for pid in $(pgrep -x 'qemu-system-x86' 2>/dev/null || true); do
+      cgroup=$(sed -n 's/^0:://p' "/proc/$pid/cgroup" 2>/dev/null || true)
+      case "$cgroup" in
+        /*) cat "/sys/fs/cgroup$cgroup/memory.events" 2>/dev/null || true ;;
+      esac
+    done
+    cat /sys/fs/cgroup/memory.events 2>/dev/null || true
+    grep -E '^MemAvailable:' /proc/meminfo || true
+    timeout 4s adb devices -l || true
+  } >> "$diag/emulator-runtime.txt" 2>&1
+}
+(
+  while true; do
+    sample_emulator
+    sleep 10
+  done
+) &
+monitor_pid=$!
+trap 'kill "$monitor_pid" 2>/dev/null || true; wait "$monitor_pid" 2>/dev/null || true' EXIT
 echo "Running the complete Compose UI test suite (full log attached)"
 if ./gradlew --no-daemon :app:connectedDebugAndroidTest > "$diag/gradle-connected-test.log" 2>&1; then
   tail -n 60 "$diag/gradle-connected-test.log"
 else
+  sample_emulator
   tail -n 200 "$diag/gradle-connected-test.log"
   exit 1
 fi
+
+kill "$monitor_pid" 2>/dev/null || true
+wait "$monitor_pid" 2>/dev/null || true
+trap - EXIT
 
 # Capture actual rendered app pixels for manual layout review. This is an
 # emulator screenshot, not a fabricated UI or a physical-device/store capture.
