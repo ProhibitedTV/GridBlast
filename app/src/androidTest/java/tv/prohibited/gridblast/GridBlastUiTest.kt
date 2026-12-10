@@ -204,6 +204,29 @@ class GridBlastUiTest {
     }
 
     @Test
+    fun shortPhoneLayoutKeepsFullSizeTrayAndAccessibleControls() {
+        loadFixture(listOf(8, 4, 0)) // five-block vertical and horizontal shapes
+        val config = compose.activity.resources.configuration
+        val shortPhone = config.screenHeightDp < 680 && config.screenWidthDp < 600
+        val tray = compose.onNodeWithTag("tray-slot-0").getUnclippedBoundsInRoot()
+        val expectedHeight = if (shortPhone) 96.dp else 104.dp
+        assertTrue("tray must retain full piece preview and touch area",
+            tray.bottom - tray.top >= expectedHeight - 1.dp)
+        for (tag in listOf("options-button", "new-game-button", "undo-button", "hint-button")) {
+            val bounds = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+            assertTrue("$tag must retain a 48dp touch height", bounds.bottom - bounds.top >= 47.dp)
+        }
+        val board = compose.onNodeWithTag("game-board").getUnclippedBoundsInRoot()
+        val score = compose.onNodeWithTag("score-panel").getUnclippedBoundsInRoot()
+        assertTrue("score and board must retain breathing room", board.top - score.bottom >= 8.dp)
+        compose.onNodeWithTag("tray-slot-0").performClick()
+        compose.onNodeWithTag("board-cell-3-7").performClick()
+        compose.onNodeWithTag("score-value").assertTextEquals("5")
+        compose.onNodeWithTag("undo-button").performClick()
+        compose.onNodeWithTag("score-value").assertTextEquals("0")
+    }
+
+    @Test
     fun paintedCellGuttersStillAcceptTapsOnSmallScreens() {
         // The short 360x640 / 1.3x-font emulator can render a ~200dp board.
         // Visual tile spacing must NOT shrink the actual row/column hitboxes.
