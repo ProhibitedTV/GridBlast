@@ -32,7 +32,7 @@ if [ "$boot_status" != "1" ]; then
 fi
 printf 'adb-ready\n' > "$diag/phase.txt"
 
-# The twelfth emulator slot is an APK upgrade test, not an ordinary
+# The upgrade emulator slot is an APK upgrade test, not an ordinary
 # instrumentation sweep. Its two versions and test APK share one disposable
 # runner-local debug signer; no owner release credentials are used.
 if [ "${1:-}" = "upgrade-in-place-360dp" ]; then
@@ -40,7 +40,23 @@ if [ "${1:-}" = "upgrade-in-place-360dp" ]; then
   exec sh scripts/android-upgrade-tests.sh
 fi
 
+# Verify that Android accepted the requested display overrides before testing.
+apply_verified_viewport() {
+  adb shell wm size "$1"
+  adb shell wm density "$2"
+  adb shell settings put system font_scale 1.0
+  adb shell wm size | tr -d '\r' | grep -Fx "Override size: $1" >/dev/null
+  adb shell wm density | tr -d '\r' | grep -Fx "Override density: $2" >/dev/null
+  [ "$(adb shell settings get system font_scale | tr -d '\r')" = "1.0" ]
+}
+
 case "${1:-}" in
+  tall-phone-432dp)
+    apply_verified_viewport 1080x2400 400
+    ;;
+  tablet-xhdpi-600dp)
+    apply_verified_viewport 1200x1920 320
+    ;;
   compact-320dp)
     adb shell wm density 160
     adb shell wm size 320x720
