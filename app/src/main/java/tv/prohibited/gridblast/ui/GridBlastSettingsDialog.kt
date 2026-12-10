@@ -25,10 +25,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
+internal enum class GridBlastMenuEntry { OPTIONS, HELP }
+
 private enum class OptionsPage { SETTINGS, HOW_TO_PLAY, PRIVACY }
 
 @Composable
-fun GridBlastSettingsDialog(
+internal fun GridBlastSettingsDialog(
+    entry: GridBlastMenuEntry,
     hapticsEnabled: Boolean,
     motionEnabled: Boolean,
     soundEnabled: Boolean,
@@ -36,10 +39,12 @@ fun GridBlastSettingsDialog(
     onMotionChanged: (Boolean) -> Unit,
     onSoundChanged: (Boolean) -> Unit,
     onDismiss: () -> Unit,
+    onMainMenu: (() -> Unit)?,
 ) {
-    var page by remember { mutableStateOf(OptionsPage.SETTINGS) }
+    val firstPage = if (entry == GridBlastMenuEntry.HELP) OptionsPage.HOW_TO_PLAY else OptionsPage.SETTINGS
+    var page by remember(entry) { mutableStateOf(firstPage) }
     fun navigateBack() {
-        if (page == OptionsPage.SETTINGS) onDismiss() else page = OptionsPage.SETTINGS
+        if (page == firstPage) onDismiss() else page = firstPage
     }
 
     AlertDialog(
@@ -100,19 +105,28 @@ fun GridBlastSettingsDialog(
                             onClick = { page = OptionsPage.PRIVACY },
                             modifier = Modifier.testTag("privacy-button"),
                         ) { Text("PRIVACY POLICY") }
+                        if (onMainMenu != null) {
+                            TextButton(
+                                onClick = onMainMenu,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                    .testTag("options-main-menu"),
+                            ) { Text("MAIN MENU") }
+                        }
                     }
                 }
             }
         },
         confirmButton = {
+            val tag = when {
+                page == OptionsPage.SETTINGS -> "options-done-button"
+                entry == GridBlastMenuEntry.HELP -> "how-to-play-close-button"
+                page == OptionsPage.HOW_TO_PLAY -> "how-to-play-back-button"
+                else -> "privacy-back-button"
+            }
             TextButton(
                 onClick = ::navigateBack,
-                modifier = Modifier.testTag(
-                    if (page == OptionsPage.SETTINGS) "options-done-button"
-                    else if (page == OptionsPage.HOW_TO_PLAY) "how-to-play-back-button"
-                    else "privacy-back-button",
-                ),
-            ) { Text(if (page == OptionsPage.SETTINGS) "DONE" else "BACK") }
+                modifier = Modifier.heightIn(min = 48.dp).testTag(tag),
+            ) { Text(if (page == firstPage) "DONE" else "BACK") }
         },
     )
 }
