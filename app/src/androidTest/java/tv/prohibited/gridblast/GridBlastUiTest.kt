@@ -61,12 +61,16 @@ class GridBlastUiTest {
         compose.onNodeWithTag("home-title").assertIsDisplayed().assertTextEquals("GridBlast")
         compose.onNodeWithTag("home-continue").assertDoesNotExist()
         compose.onNodeWithTag("home-classic").performScrollTo().performClick()
+        // Wait for the gameplay composition (including its BackHandler) to be installed.
+        compose.onNodeWithTag("game-board").assertIsDisplayed()
     }
 
     @Test
     fun homeOptionsAndBestScoreAreAvailableWithoutStartingASave() {
         // freshGame enters Classic without writing a session; return to the menu.
+        compose.waitForIdle()
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithTag("home-title").assertIsDisplayed()
         compose.onNodeWithTag("home-continue").assertDoesNotExist()
         compose.onNodeWithTag("home-best-score").performScrollTo().assertTextEquals("Best score: 0")
         compose.onNodeWithTag("home-options").performScrollTo().performClick()
