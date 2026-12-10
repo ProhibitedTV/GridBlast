@@ -283,6 +283,25 @@ class GridBlastUiTest {
     }
 
     @Test
+    fun selectingNextShapeImmediatelyReplacesPreviousMoveFeedback() {
+        loadFixture(listOf(0, 9, 1))
+        compose.onNodeWithTag("tray-slot-0").performClick()
+        compose.onNodeWithTag("board-cell-0-0").performClick()
+        compose.onNodeWithTag("status-message").assertTextEquals("SHAPE PLACED  •  +1")
+        // Select a new piece without waiting for the placement timer.
+        compose.onNodeWithTag("tray-slot-1").performClick()
+        compose.onNodeWithTag("status-message").assertTextEquals(
+            "Tap an outlined cell to place, or drag your shape",
+        )
+        compose.onNodeWithTag("board-cell-0-0").assertIsNotEnabled()
+        compose.onNodeWithTag("board-cell-2-2").assertIsEnabled().performClick()
+        compose.onNodeWithTag("score-value").assertTextEquals("5")
+        compose.onNodeWithTag("status-message").assertTextEquals("SHAPE PLACED  •  +4")
+        compose.onNodeWithTag("undo-button").performClick()
+        compose.onNodeWithTag("score-value").assertTextEquals("1")
+    }
+
+    @Test
     fun lastTrayPieceAnnouncesRefillWithoutGrantingBonusPoints() {
         // The remaining single-cell piece is the last piece in the tray.
         // -1 maps to null; the save codec maintains three tray slots.
