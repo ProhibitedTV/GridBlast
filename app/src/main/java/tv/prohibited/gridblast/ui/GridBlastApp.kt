@@ -602,11 +602,16 @@ fun GridBlastApp() {
                 text = { Text("Final score: ${game.score}. Ready for another round?") },
                 confirmButton = { TextButton(onClick = ::resetGame) { Text("PLAY AGAIN") } },
                 dismissButton = {
-                    if (history.previous != null) {
-                        TextButton(
-                            onClick = ::undoLast,
-                            modifier = Modifier.testTag("undo-gameover-button"),
-                        ) { Text("UNDO MOVE") }
+                    // Give the safe exit a visible action even without a usable system Back gesture.
+                    // Stack secondary actions so large fonts do not squeeze their labels.
+                    Column(horizontalAlignment = Alignment.End) {
+                        if (history.previous != null) {
+                            TextButton(
+                                onClick = ::undoLast,
+                                modifier = Modifier.testTag("undo-gameover-button"),
+                            ) { Text("UNDO MOVE") }
+                        }
+                        TextButton(onClick = ::showHome) { Text("MAIN MENU") }
                     }
                 },
             )
