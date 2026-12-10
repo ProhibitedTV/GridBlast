@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -324,7 +325,7 @@ fun GridBlastApp() {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(
                                     onClick = { showSettings = true },
-                                    modifier = Modifier.testTag("options-button"),
+                                    modifier = Modifier.toolbarTouchTarget().testTag("options-button"),
                                 ) {
                                     Text(if (compact) "SET" else "OPTIONS", fontSize = 12.sp)
                                 }
@@ -332,7 +333,7 @@ fun GridBlastApp() {
                                     onClick = {
                                         if (game.score > 0) confirmRestart = true else resetGame()
                                     },
-                                    modifier = Modifier.testTag("new-game-button"),
+                                    modifier = Modifier.toolbarTouchTarget().testTag("new-game-button"),
                                 ) { Text("NEW", fontSize = 12.sp) }
                             }
                         }
@@ -409,7 +410,7 @@ fun GridBlastApp() {
                         TextButton(
                             onClick = ::undoLast,
                             enabled = history.previous != null,
-                            modifier = Modifier.testTag("undo-button"),
+                            modifier = Modifier.toolbarTouchTarget().testTag("undo-button"),
                         ) { Text("UNDO", fontSize = 12.sp) }
                         // Two deliberate actions make hints useful without
                         // requiring screen-reader users to inspect 64 cells.
@@ -435,7 +436,7 @@ fun GridBlastApp() {
                                 }
                             },
                             enabled = !game.gameOver,
-                            modifier = Modifier
+                            modifier = Modifier.toolbarTouchTarget()
                                 .testTag(
                                     if (currentSuggestion == null) "hint-button"
                                     else "place-hint-button",
@@ -571,6 +572,9 @@ fun GridBlastApp() {
         }
     }
 }
+
+// Allocate the full tappable layout bounds, not only Material's outer spacing.
+private fun Modifier.toolbarTouchTarget(): Modifier = sizeIn(minWidth = 48.dp, minHeight = 48.dp)
 
 @Composable
 private fun ScorePanel(label: String, value: Int, modifier: Modifier = Modifier, compact: Boolean = false) {
