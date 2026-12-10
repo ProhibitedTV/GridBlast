@@ -6,17 +6,28 @@
 
 **An original, free, ad-free Android block puzzle game.** No ads, no tracking, no accounts, no subscriptions, and no network permission. Native Kotlin and Jetpack Compose.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/android-phone.png" width="220" alt="Actual GridBlast Android emulator screenshot on a standard phone: empty game board, score display, and three puzzle pieces" />
+  <img src="docs/screenshots/compact-phone.png" width="195" alt="Actual GridBlast Android emulator screenshot on a compact 320dp phone" />
+  <img src="docs/screenshots/android-tablet.png" width="250" alt="Actual GridBlast Android emulator screenshot on an Android tablet-sized viewport" />
+</p>
+
+*Real captures of GridBlast running in [Android emulator CI](https://github.com/ProhibitedTV/GridBlast/actions/runs/42258584585) (Android 15 standard and 320dp phones; Android 16 tablet viewport), not UI mockups. These resized screenshots show the initial board, not a mid-game session. Emulator screenshots are not physical-device or final Google Play store captures.*
+
+
 ## Play
 
-Place shapes on an 8×8 grid. Fill a row or column to clear it and score more points. Use all three pieces to receive three new ones. New trays guarantee at least one legal placement when any shape can fit, so the next tray cannot end a round purely through bad luck. The round ends when no available piece can fit anywhere.
+Place shapes on an 8×8 grid. Earn **1 point per block placed**, plus **10 per cell cleared** by a completed row or column (intersections count only once). Use all three pieces to receive three new ones. New trays guarantee at least one legal placement when any shape can fit, so the next tray cannot end a round purely through bad luck. The round ends when no available piece can fit anywhere.
 
 - **Drag a piece** from the tray onto the grid. The lifted piece and board preview share the same placement anchor; red means it won't fit. Completed lines glow before you release a valid move, and the status text previews the clear and points. Invalid drops show a brief explanation without using up the piece.
-- Alternatively, **tap a piece**: valid top-left placement cells get a subtle teal outline. Tap one of these anchors to place it, or tap the selected piece again to deselect. Outlines disappear while dragging, using a HINT preview, or after placing a piece.
+- Alternatively, **tap a piece**: valid top-left placement cells get a subtle teal outline; **gold outlines** identify placements that will clear a row or column immediately. Those scoring targets announce their exact projected lines and points to screen readers. Tap an anchor to place the piece, or tap the selected piece again to deselect. If the selected shape cannot fit anywhere, the status text suggests choosing another piece or using HINT. Outlines disappear while dragging, using a HINT preview, or after placing a piece.
 - Your current round, most recent undo checkpoint, and best score save automatically on the device.
 - **Options → BACK UP / RESTORE** lets you manually copy your round, Undo, high score and preferences through Android's document picker without a network permission or account. Imported files are size-limited, checksummed and validated; restore requires explicit confirmation and preserves whichever best score is higher. [How to move saves between APKs](docs/ALPHA_PLAYTEST.md#move-saves-between-different-signing-keys).
 - **Options → HOW TO PLAY** opens an offline, scrollable rules and controls guide; returning to the game does not reset the round.
 - **New Game** asks for confirmation when you've scored points.
-- Cleared cells briefly flash and the earned points are displayed.
+- **Every successful move shows its earned points**, even without a line clear. Completed lines briefly flash when animations are enabled. Using the final piece in a tray announces **NEW SHAPES READY** when no line is cleared; a simultaneous line clear instead shows the line-clear reward. Refills never award extra points. These brief status messages are announced through screen-reader live-region semantics, cleared after a short delay, and are not added to saved-game data.
 - **Options** independently controls sound, vibration, and clear animations. Original synthesized sound effects are disabled by default. Even when enabled, effects remain silent in the device's Silent/Vibrate modes or when media is muted/at zero volume; GridBlast never changes system audio settings.
 - **Hint** is always free and available offline. Press **HINT** to preview a move and its point value; it prefers moves that do not immediately end the round, even when they score fewer points. When all moves lose, it still suggests the best scoring move. Tap the highlighted board cell **or press PLACE** to confirm it. HINT alone never spends points or moves pieces.
 - **Undo** reverts the most recent successful placement for free, including after game over. Only one turn is available at a time; it survives app restarts, and your all-time best score is never reduced.
@@ -91,7 +102,7 @@ See [Google Play release checklist](docs/GOOGLE_PLAY_RELEASE_CHECKLIST.md) and [
 
 - Verify drag placement, hints, compact toolbar, TalkBack, audio behavior and performance on physical phones and tablets.
 - Production screenshots, store metadata and signing secrets.
-- Automated emulator UI tests on Android 10, Android 15, and an Android 15 320dp-wide phone layout; deeper physical-device validation, feature polish and gameplay balance.
+- Continue emulator regression coverage across the supported OS and form-factor matrix; the existing CI covers Android 8, 10, 15, 16 and compact/tablet viewports. Hands-on device validation, input ergonomics, feature polish and gameplay balance remain open.
 
 ## License
 

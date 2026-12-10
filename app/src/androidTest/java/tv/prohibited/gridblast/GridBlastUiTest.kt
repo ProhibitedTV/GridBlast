@@ -250,8 +250,79 @@ class GridBlastUiTest {
         compose.onNodeWithTag("tray-slot-0").performClick()
         compose.onNodeWithTag("board-cell-0-0").performClick()
         compose.onNodeWithTag("score-value").assertTextEquals(fullScore)
+        // The status must report actual earned points, not an impossible +1.
+        compose.onNodeWithTag("status-message").assertTextEquals(
+            "SHAPE PLACED  •  +0",
+        )
         compose.onNodeWithTag("undo-button").assertIsEnabled().performClick()
         compose.onNodeWithTag("score-value").assertTextEquals(fullScore)
+    }
+
+    @Test
+    fun regularPlacementsShowActualPointsAndUndoClearsFeedback() {
+        loadFixture(listOf(0, 9, 1))
+        compose.onNodeWithTag("tray-slot-0").performClick()
+        compose.onNodeWithTag("board-cell-0-0").performClick()
+        compose.onNodeWithTag("score-value").assertTextEquals("1")
+        compose.onNodeWithTag("status-message").assertTextEquals(
+            "SHAPE PLACED  •  +1",
+        )
+
+        // A second successful move must replace, not retain, the earlier score.
+        compose.onNodeWithTag("tray-slot-1").performClick()
+        compose.onNodeWithTag("board-cell-2-2").performClick()
+        compose.onNodeWithTag("score-value").assertTextEquals("5")
+        compose.onNodeWithTag("status-message").assertTextEquals(
+            "SHAPE PLACED  •  +4",
+        )
+
+        compose.onNodeWithTag("undo-button").performClick()
+        compose.onNodeWithTag("score-value").assertTextEquals("1")
+        compose.onNodeWithTag("status-message").assertTextEquals(
+            "Drag a shape to the board, or tap to select",
+        )
+    }
+
+    @Test
+    fun lastTrayPieceAnnouncesRefillWithoutGrantingBonusPoints() {
+        // The remaining single-cell piece is the last piece in the tray.
+        // -1 maps to null; the save codec maintains three tray slots.
+        loadFixture(listOf(0, -1, -1))
+        compose.onNodeWithTag("tray-slot-0").performClick()
+        compose.onNodeWithTag("board-cell-0-0").performClick()
+        compose.onNodeWithTag("score-value").assertTextEquals("1")
+        compose.onNodeWithTag("status-message").assertTextEquals(
+            "NEW SHAPES READY  •  +1",
+        )
+        for (slot in 0..2) {
+            assertTrue(
+                "Refill must provide a new piece in tray slot $slot",
+                compose.onNodeWithTag("tray-slot-$slot")
+                    .fetchSemanticsNode().config[SemanticsProperties.ContentDescription]
+                    .none { it == "Empty shape slot" },
+            )
+        }
+        compose.onNodeWithTag("undo-button").performClick()
+        compose.onNodeWithTag("score-value").assertTextEquals("0")
+        compose.onNodeWithTag("status-message").assertTextEquals(
+            "Drag a shape to the board, or tap to select",
+        )
+    }
+
+    @Test
+    fun lineClearFeedbackKeepsActualScoreAndUndoResetsAnnouncement() {
+        loadFixture(listOf(0, 9, 1), occupied = (0..6).toSet())
+        compose.onNodeWithTag("tray-slot-0").performClick()
+        compose.onNodeWithTag("board-cell-0-7").performClick()
+        compose.onNodeWithTag("score-value").assertTextEquals("81")
+        compose.onNodeWithTag("status-message").assertTextEquals(
+            "1 LINE CLEARED  •  +81",
+        )
+        compose.onNodeWithTag("undo-button").performClick()
+        compose.onNodeWithTag("score-value").assertTextEquals("0")
+        compose.onNodeWithTag("status-message").assertTextEquals(
+            "Drag a shape to the board, or tap to select",
+        )
     }
 
     @Test
@@ -284,6 +355,56 @@ class GridBlastUiTest {
         legal.performClick()
         compose.onNodeWithTag("score-value").assertTextEquals("4")
         assertNull(legal.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
+    }
+
+    @Test
+    fun selectingPieceHighlightsLineClearingTargetsWithoutPreviewingOtherCells() {
+        // One gap in the first row: this tap clears a full row; a legal
+        // tap elsewhere scores just one point.
+        loadFixture(listOf(0, 9, 1), occupied = (0..6).toSet())
+        compose.onNodeWithTag("tray-slot-0").performClick()
+        val clearing = compose.onNodeWithTag("board-cell-0-7")
+        val ordinary = compose.onNodeWithTag("board-cell-1-0")
+        clearing.assertIsEnabled().assertContentDescriptionEquals(
+            "Row 1, column 8: place selected shape and clear 1 line for 81 points",
+        )
+        assertEquals(
+            "Gold outlined line-clear target",
+            clearing.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription),
+        )
+        ordinary.assertIsEnabled().assertContentDescriptionEquals(
+            "Row 2, column 1: place selected shape",
+        )
+        assertEquals(
+            "Outlined legal placement target",
+            ordinary.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription),
+        )
+        // Choosing the ordinary anchor must never score the predicted row clear.
+        ordinary.performClick()
+        compose.onNodeWithTag("score-value").assertTextEquals("1")
+        compose.onNodeWithTag("board-cell-0-0").assertContentDescriptionEquals(
+            "Row 1, column 1: occupied",
+        )
+    }
+
+    @Test
+    fun selectedUnplayableShapeShowsGuidanceAndAllowsSwitchingPieces() {
+        // Checkerboard has gaps for a 1-cell piece, but nowhere for a 2x2.
+        val occupied = (0 until 64).filter { index ->
+            ((index / 8) + (index % 8)) % 2 == 1
+        }.toSet()
+        loadFixture(listOf(9, 0, 0), occupied = occupied)
+        compose.onNodeWithTag("tray-slot-0").performClick()
+        compose.onNodeWithTag("status-message").assertTextEquals(
+            "That shape has no open space. Choose another or press HINT",
+        )
+        compose.onNodeWithTag("board-cell-0-0").assertIsNotEnabled()
+        compose.onNodeWithTag("tray-slot-1").performClick()
+        compose.onNodeWithTag("status-message").assertTextEquals(
+            "Tap an outlined cell to place, or drag your shape",
+        )
+        compose.onNodeWithTag("board-cell-0-0").assertIsEnabled().performClick()
+        compose.onNodeWithTag("score-value").assertTextEquals("1")
     }
 
     @Test

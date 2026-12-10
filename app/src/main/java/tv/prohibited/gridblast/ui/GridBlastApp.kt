@@ -91,6 +91,7 @@ private val backgroundColor = Color(0xFF10172A)
 private val panelColor = Color(0xFF202A44)
 private val emptyCellColor = Color(0xFF303D5A)
 private val highlightColor = Color(0xFF7CE0E2)
+private val scoringAnchorColor = Color(0xFFFFD56B)
 private val invalidColor = Color(0xFFED687A)
 private val shapeColors = listOf(
     Color(0xFF000000),
@@ -130,7 +131,8 @@ private fun readBackupDocument(context: Context, uri: Uri): GameBackup {
         while (count < bytes.size) {
             val read = input.read(bytes, count, bytes.size - count)
             if (read < 0) break
-            if (read > 0) count += read
+            if (read == 0) throw java.io.IOException("Backup stream returned no data")
+            count += read
         }
         if (count > GameBackupCodec.MAX_BYTES) {
             throw java.io.IOException("Backup exceeds supported size")
@@ -187,8 +189,9 @@ fun GridBlastApp() {
         mutableStateOf(preferences.getBoolean("motion_enabled", true))
     }
     var flashCells by remember { mutableStateOf<Set<Int>>(emptySet()) }
-    var clearMessage by remember { mutableStateOf("") }
-    var clearSequence by remember { mutableIntStateOf(0) }
+    // Transient points feedback is never saved to game progress.
+    var placementMessage by remember { mutableStateOf("") }
+    var placementSequence by remember { mutableIntStateOf(0) }
     var invalidDropMessage by remember { mutableStateOf("") }
     var invalidDropSequence by remember { mutableIntStateOf(0) }
     val clearFlash = remember { Animatable(0f) }
@@ -234,8 +237,8 @@ fun GridBlastApp() {
         }
     }
 
-    LaunchedEffect(clearSequence, motionEnabled) {
-        if (clearSequence > 0 && motionEnabled && flashCells.isNotEmpty()) {
+    LaunchedEffect(placementSequence, motionEnabled) {
+        if (placementSequence > 0 && motionEnabled && flashCells.isNotEmpty()) {
             clearFlash.snapTo(0.90f)
             clearFlash.animateTo(0f, animationSpec = tween(durationMillis = 380))
             flashCells = emptySet()
@@ -244,10 +247,12 @@ fun GridBlastApp() {
             flashCells = emptySet()
         }
     }
-    LaunchedEffect(clearSequence) {
-        if (clearSequence > 0) {
-            delay(1000)
-            clearMessage = ""
+    // Quick successive moves restart the timer: earlier feedback cannot
+    // dismiss the newest score announcement. Works with animations disabled.
+    LaunchedEffect(placementSequence) {
+        if (placementSequence > 0) {
+            delay(1800)
+            placementMessage = ""
         }
     }
 
@@ -279,7 +284,7 @@ fun GridBlastApp() {
         activeDrag = null
         confirmRestart = false
         flashCells = emptySet()
-        clearMessage = ""
+        placementMessage = ""
         invalidDropMessage = ""
         persist(history)
     }
@@ -291,7 +296,7 @@ fun GridBlastApp() {
         suggestedMove = null
         activeDrag = null
         flashCells = emptySet()
-        clearMessage = ""
+        placementMessage = ""
         invalidDropMessage = ""
         persist(history)
     }
@@ -306,11 +311,24 @@ fun GridBlastApp() {
             activeDrag = null
             invalidDropMessage = ""
             persist(updated)
-            if (analysis.linesCleared > 0) {
-                flashCells = if (motionEnabled) analysis.clearedIndices else emptySet()
-                clearMessage = "${analysis.linesCleared} ${if (analysis.linesCleared == 1) "LINE" else "LINES"} CLEARED  •  +${analysis.points}"
-                clearSequence++
+            // Show a reward for every move; a new tray is explicitly announced.
+            // This changes UI feedback, not scoring or fair-refill game logic.
+            val refilled = game.tray.count { it != null } == 1 && !updated.current.gameOver
+            // Saturation at Int.MAX_VALUE means a legal move may earn zero
+            // additional score; report the actual displayed score change.
+            val awardedPoints = updated.current.score - game.score
+            placementMessage = when {
+                analysis.linesCleared > 0 ->
+                    "${analysis.linesCleared} ${if (analysis.linesCleared == 1) "LINE" else "LINES"} CLEARED  •  +${awardedPoints}"
+                refilled -> "NEW SHAPES READY  •  +${awardedPoints}"
+                else -> "SHAPE PLACED  •  +${awardedPoints}"
             }
+            // Cancel stale clear glows after the next move, even if it
+            // doesn't clear a line. Each placement resets the feedback timer.
+            flashCells = if (motionEnabled && analysis.linesCleared > 0) {
+                analysis.clearedIndices
+            } else emptySet()
+            placementSequence++
             if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             if (soundEnabled) sounds.play(analysis.linesCleared > 0)
         }
@@ -340,6 +358,9 @@ fun GridBlastApp() {
     val previewAnalysis = if (validPreview && previewSlot != null && previewAnchor != null) {
         GameEngine.analyze(game, previewSlot, previewAnchor.row, previewAnchor.col)
     } else null
+    val selectedPieceHasMove = game.tray.getOrNull(selectedSlot)?.let { piece ->
+        GameEngine.hasLegalPlacement(game.board, piece)
+    } ?: true
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -411,10 +432,10 @@ fun GridBlastApp() {
                         // height-constrained tablet/large-text layouts.
                         val boardSize = minOf(maxWidth, (maxHeight - 16.dp).coerceAtLeast(0.dp))
                         Board(
-                            board = game.board,
+                            game = game,
                             previewPiece = previewPiece,
                             previewClears = previewAnalysis?.clearedIndices ?: emptySet(),
-                            selectedPiece = game.tray.getOrNull(selectedSlot),
+                            selectedSlot = selectedSlot,
                             // Outlines are tap affordances, not drag/hint overlays.
                             showLegalAnchors = selectedSlot >= 0 && activeDrag == null &&
                                 suggestedMove == null && !game.gameOver,
@@ -440,7 +461,7 @@ fun GridBlastApp() {
                             text = when {
                                 suggestedMove != null ->
                                     "HINT: row ${suggestedMove!!.row + 1}, column ${suggestedMove!!.col + 1} (+${suggestedMove!!.points})"
-                                clearMessage.isNotEmpty() -> clearMessage
+                                placementMessage.isNotEmpty() -> placementMessage
                                 invalidDropMessage.isNotEmpty() -> invalidDropMessage
                                 activeDrag != null && previewAnalysis != null &&
                                     previewAnalysis.linesCleared > 0 ->
@@ -448,6 +469,8 @@ fun GridBlastApp() {
                                         (if (previewAnalysis.linesCleared == 1) "line" else "lines") +
                                         " (+${previewAnalysis.points})"
                                 activeDrag != null -> "Drop your shape onto the board"
+                                selectedSlot >= 0 && !selectedPieceHasMove ->
+                                    "That shape has no open space. Choose another or press HINT"
                                 selectedSlot >= 0 -> "Tap an outlined cell to place, or drag your shape"
                                 else -> "Drag a shape to the board, or tap to select"
                             },
@@ -484,7 +507,7 @@ fun GridBlastApp() {
                                         selectedSlot = next.slot
                                         suggestedMove = next
                                         activeDrag = null
-                                        clearMessage = ""
+                                        placementMessage = ""
                                     }
                                 }
                             },
@@ -540,7 +563,7 @@ fun GridBlastApp() {
                                         place(slot, target.row, target.col)
                                     } else {
                                         // Keep the selected piece for immediate retry.
-                                        clearMessage = ""
+                                        placementMessage = ""
                                         invalidDropMessage = "That shape won't fit there. Try another spot."
                                         invalidDropSequence++
                                     }
@@ -643,7 +666,7 @@ fun GridBlastApp() {
                                 activeDrag = null
                                 confirmRestart = false
                                 flashCells = emptySet()
-                                clearMessage = ""
+                                placementMessage = ""
                                 invalidDropMessage = ""
                                 backupNotice = "Saved game restored. Your current round and Undo are ready."
                             } else {
@@ -739,10 +762,10 @@ private fun ScorePanel(label: String, value: Int, modifier: Modifier = Modifier)
 
 @Composable
 private fun Board(
-    board: List<Int>,
+    game: GameState,
     previewPiece: Piece?,
     previewClears: Set<Int>,
-    selectedPiece: Piece?,
+    selectedSlot: Int,
     showLegalAnchors: Boolean,
     previewCell: Cell?,
     validPreview: Boolean,
@@ -751,6 +774,8 @@ private fun Board(
     modifier: Modifier,
     onCellTapped: (Int, Int) -> Unit,
 ) {
+    val board = game.board
+    val selectedPiece = game.tray.getOrNull(selectedSlot)
     val previewCells = if (previewPiece != null && previewCell != null) {
         previewPiece.cells.map { Cell(it.row + previewCell.row, it.col + previewCell.col) }.toSet()
     } else emptySet()
@@ -770,6 +795,14 @@ private fun Board(
                     val isPreviewAnchor = previewCell != null && previewCell.row == row && previewCell.col == col
                     val placeable = selectedPiece != null &&
                         GameEngine.canPlace(board, selectedPiece, row, col)
+                    // Only calculate scoring targets for a manually selected
+                    // shape. A drag or HINT keeps its own exact preview.
+                    val tapAnalysis = if (showLegalAnchors && placeable) {
+                        GameEngine.analyze(game, selectedSlot, row, col)
+                    } else null
+                    val clearLines = tapAnalysis?.linesCleared ?: 0
+                    val clearPoints = tapAnalysis?.points ?: 0
+                    val scoringAnchor = clearLines > 0
                     val outlinedAnchor = showLegalAnchors && placeable
                     val fill = when {
                         isPreview && !validPreview -> invalidColor.copy(alpha = 0.78f)
@@ -778,6 +811,7 @@ private fun Board(
                         row * GameEngine.SIZE + col in flashCells ->
                             lerp(emptyCellColor, highlightColor, flashAlpha)
                         id != 0 -> pieceColor(id)
+                        scoringAnchor -> lerp(emptyCellColor, scoringAnchorColor, 0.24f)
                         outlinedAnchor -> lerp(emptyCellColor, highlightColor, 0.14f)
                         else -> emptyCellColor
                     }
@@ -793,8 +827,17 @@ private fun Board(
                             .testTag("board-cell-$row-$col")
                             .clickable(enabled = placeable) { onCellTapped(row, col) }
                             .semantics {
-                                if (outlinedAnchor) stateDescription = "Outlined legal placement target"
+                                if (scoringAnchor) {
+                                    stateDescription = "Gold outlined line-clear target"
+                                } else if (outlinedAnchor) {
+                                    stateDescription = "Outlined legal placement target"
+                                }
                                 contentDescription = when {
+                                    scoringAnchor ->
+                                        "Row ${row + 1}, column ${col + 1}: place selected shape and clear " +
+                                            "$clearLines " +
+                                            (if (clearLines == 1) "line" else "lines") +
+                                            " for $clearPoints points"
                                     placeable && isPreviewAnchor && previewClears.isNotEmpty() ->
                                         "Row ${row + 1}, column ${col + 1}: place selected shape and clear completed lines"
                                     placeable ->
@@ -816,7 +859,11 @@ private fun Board(
                             .background(fill)
                             .border(
                                 1.dp,
-                                if (outlinedAnchor) highlightColor.copy(alpha = 0.70f) else Color.Transparent,
+                                when {
+                                    scoringAnchor -> scoringAnchorColor
+                                    outlinedAnchor -> highlightColor.copy(alpha = 0.70f)
+                                    else -> Color.Transparent
+                                },
                                 RoundedCornerShape(5.dp),
                             ),
                     )
