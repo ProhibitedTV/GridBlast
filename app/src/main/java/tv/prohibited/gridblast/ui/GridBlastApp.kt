@@ -592,7 +592,7 @@ private fun ScorePanel(label: String, value: Int, modifier: Modifier = Modifier,
             .testTag(if (label == "SCORE") "score-panel" else "best-panel")
             .clip(RoundedCornerShape(14.dp))
             .background(panelColor)
-            .padding(horizontal = 12.dp, vertical = if (compact) 8.dp else 12.dp),
+            .padding(horizontal = if (compact) 6.dp else 12.dp, vertical = if (compact) 8.dp else 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(label, fontSize = 12.sp, color = Color(0xFFA9B9D4), fontWeight = FontWeight.SemiBold)
@@ -602,7 +602,7 @@ private fun ScorePanel(label: String, value: Int, modifier: Modifier = Modifier,
             text = value.toString(),
             fontSize = 28.sp,
             autoSize = TextAutoSize.StepBased(
-                minFontSize = 12.sp,
+                minFontSize = 10.sp,
                 maxFontSize = 28.sp,
                 stepSize = 1.sp,
             ),

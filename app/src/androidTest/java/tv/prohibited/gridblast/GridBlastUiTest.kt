@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -22,8 +23,11 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -286,8 +290,16 @@ class GridBlastUiTest {
         assertTrue("score must stay inside the viewport", scoreBox.left >= root.left)
         assertTrue("best must stay inside the viewport", bestBox.right <= root.right)
         assertTrue("score and best cannot overlap", scoreBox.right <= bestBox.left)
-        assertTrue("score should stay on one line", scoreBox.bottom - scoreBox.top <= 40.dp)
-        assertTrue("best should stay on one line", bestBox.bottom - bestBox.top <= 40.dp)
+        // A single line can be taller than 40dp at 200% Android font scale.
+        // Verify the actual rendering, including clipping, rather than its height.
+        for (tag in listOf("score-value", "best-score-value")) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithTag(tag)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            assertEquals("$tag must render exactly one line", 1, layout.lineCount)
+            assertTrue("$tag must display every digit without overflow", !layout.hasVisualOverflow)
+        }
 
         // The scoreboard saturates without blocking new placements or Undo.
         compose.onNodeWithTag("tray-slot-0").performClick()
@@ -639,7 +651,7 @@ class GridBlastUiTest {
         compose.onNodeWithText("Hint and Undo").assertExists()
         compose.onNodeWithTag("how-to-play-back-button").performClick()
         compose.onNodeWithTag("sound-switch").assertExists()
-        compose.onNodeWithTag("privacy-button").performClick()
+        compose.onNodeWithTag("privacy-button").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("Privacy policy").assertExists()
         compose.onNodeWithTag("privacy-back-button").performClick()
         compose.onNodeWithTag("options-done-button").performClick()
@@ -652,7 +664,7 @@ class GridBlastUiTest {
     @Test
     fun privacyPolicyIsReadableOfflineFromOptions() {
         compose.onNodeWithTag("options-button").performClick()
-        compose.onNodeWithTag("privacy-button").performClick()
+        compose.onNodeWithTag("privacy-button").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("GridBlast privacy policy — ProhibitedTV").assertExists()
         compose.onNodeWithText(
             "GridBlast does not collect, transmit, share or sell personal information. There are no ads, analytics, trackers, accounts or network access.",

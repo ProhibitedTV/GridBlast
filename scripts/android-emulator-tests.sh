@@ -79,6 +79,22 @@ case "${1:-}" in
       echo "Three-button nav overlay could not be verified" >&2; exit 1;
     }
     ;;
+  short-max-font-three-button-360dp)
+    # An inset-heavy short screen at the user's maximum Android text setting.
+    adb shell wm density 160
+    adb shell wm size 360x640
+    adb shell settings put system font_scale 2.0
+    [ "$(adb shell settings get system font_scale | tr -d '\r')" = 2.0 ] || {
+      echo "Maximum font scale could not be verified" >&2
+      exit 1
+    }
+    overlay=com.android.internal.systemui.navbar.threebutton
+    adb shell cmd overlay enable-exclusive --user 0 --category "$overlay"
+    adb shell cmd overlay list --user 0 | grep -F "[x] $overlay" >/dev/null || {
+      echo "Three-button nav overlay could not be verified" >&2
+      exit 1
+    }
+    ;;
   motion-enabled-360dp)
     adb shell wm density 160
     adb shell wm size 360x800
