@@ -50,6 +50,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalDensity
@@ -105,6 +106,10 @@ private val boardPadding = 4.dp
 @Composable
 fun GridBlastApp() {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    // Reclaim decorative space on short phones without shrinking text, tile
+    // previews, or toolbar touch targets. Leave larger displays unchanged.
+    val shortPhone = configuration.screenHeightDp < 680 && configuration.screenWidthDp < 600
     val preferences = remember(context) {
         context.getSharedPreferences("gridblast", Context.MODE_PRIVATE)
     }
@@ -297,7 +302,7 @@ fun GridBlastApp() {
                     modifier = Modifier
                         .fillMaxSize()
                         .systemBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = if (shortPhone) 8.dp else 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -333,13 +338,13 @@ fun GridBlastApp() {
                         }
                     }
 
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(if (shortPhone) 6.dp else 12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        ScorePanel(label = "SCORE", value = game.score, modifier = Modifier.weight(1f))
-                        ScorePanel(label = "BEST", value = bestScore, modifier = Modifier.weight(1f))
+                        ScorePanel(label = "SCORE", value = game.score, modifier = Modifier.weight(1f), compact = shortPhone)
+                        ScorePanel(label = "BEST", value = bestScore, modifier = Modifier.weight(1f), compact = shortPhone)
                     }
 
                     BoxWithConstraints(
@@ -462,6 +467,7 @@ fun GridBlastApp() {
                                 selected = selectedSlot == slot,
                                 enabled = !game.gameOver,
                                 modifier = Modifier.weight(1f),
+                                compact = shortPhone,
                                 onSelect = {
                                     suggestedMove = null
                                     invalidDropMessage = ""
@@ -491,7 +497,7 @@ fun GridBlastApp() {
                             )
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(if (shortPhone) 4.dp else 12.dp))
                 }
 
                 // A lifted visual follows the finger; the board also previews occupied cells.
@@ -567,13 +573,13 @@ fun GridBlastApp() {
 }
 
 @Composable
-private fun ScorePanel(label: String, value: Int, modifier: Modifier = Modifier) {
+private fun ScorePanel(label: String, value: Int, modifier: Modifier = Modifier, compact: Boolean = false) {
     Column(
         modifier = modifier
             .testTag(if (label == "SCORE") "score-panel" else "best-panel")
             .clip(RoundedCornerShape(14.dp))
             .background(panelColor)
-            .padding(12.dp),
+            .padding(horizontal = 12.dp, vertical = if (compact) 8.dp else 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(label, fontSize = 12.sp, color = Color(0xFFA9B9D4), fontWeight = FontWeight.SemiBold)
@@ -719,6 +725,7 @@ private fun TrayPiece(
     selected: Boolean,
     enabled: Boolean,
     modifier: Modifier,
+    compact: Boolean,
     onSelect: () -> Unit,
     onDragPoint: (Offset) -> Unit,
     onDrop: (Offset) -> Unit,
@@ -730,7 +737,8 @@ private fun TrayPiece(
     val currentCancel by rememberUpdatedState(onCancel)
     Box(
         modifier = modifier
-            .height(104.dp)
+            // Five-block previews are 85dp tall; keep them at full size.
+            .height(if (compact) 96.dp else 104.dp)
             .testTag("tray-slot-$slot")
             .onGloballyPositioned { windowOrigin = it.positionInWindow() }
             .clip(RoundedCornerShape(14.dp))
