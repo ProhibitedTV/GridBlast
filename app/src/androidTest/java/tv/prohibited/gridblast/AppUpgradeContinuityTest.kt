@@ -75,6 +75,7 @@ class AppUpgradeContinuityTest {
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
 
+        compose.onNodeWithTag("home-continue").performClick()
         compose.onNodeWithTag("tray-slot-0").performClick()
         compose.onNodeWithTag("board-cell-0-0").performClick()
         compose.onNodeWithTag("score-value").assertTextEquals("1")
@@ -109,6 +110,7 @@ class AppUpgradeContinuityTest {
         assertEquals(false, prefs.getBoolean("motion_enabled", true))
         assertEquals(false, prefs.getBoolean("haptics_enabled", true))
 
+        compose.onNodeWithTag("home-continue").performClick()
         compose.onNodeWithTag("score-value").assertTextEquals("1")
         compose.onNodeWithTag("best-score-value").assertTextEquals("1")
         compose.onNodeWithTag("tray-slot-0").assertContentDescriptionEquals("Empty shape slot")
