@@ -42,8 +42,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -154,7 +156,7 @@ fun GridBlastApp() {
         mutableStateOf(preferences.getBoolean("motion_enabled", true))
     }
     var flashCells by remember { mutableStateOf<Set<Int>>(emptySet()) }
-    // Transient points feedback is never saved to game progress.
+    // Transient turn feedback is never saved to game progress.
     var placementMessage by remember { mutableStateOf("") }
     var placementSequence by remember { mutableIntStateOf(0) }
     var invalidDropMessage by remember { mutableStateOf("") }
@@ -171,8 +173,8 @@ fun GridBlastApp() {
             flashCells = emptySet()
         }
     }
-    // Quick successive moves restart the timer: earlier feedback cannot
-    // dismiss the newest score announcement. Works with animations disabled.
+    // Quick successive actions restart the timer: earlier feedback cannot
+    // dismiss the newest announcement. Works with animations disabled.
     LaunchedEffect(placementSequence) {
         if (placementSequence > 0) {
             delay(1800)
@@ -208,7 +210,8 @@ fun GridBlastApp() {
         activeDrag = null
         confirmRestart = false
         flashCells = emptySet()
-        placementMessage = ""
+        placementMessage = "New game started. Best score kept."
+        placementSequence++
         invalidDropMessage = ""
         persist(history)
     }
@@ -220,7 +223,8 @@ fun GridBlastApp() {
         suggestedMove = null
         activeDrag = null
         flashCells = emptySet()
-        placementMessage = ""
+        placementMessage = "Move undone. Board and tray restored."
+        placementSequence++
         invalidDropMessage = ""
         persist(history)
     }
@@ -253,7 +257,12 @@ fun GridBlastApp() {
                 analysis.clearedIndices
             } else emptySet()
             placementSequence++
-            if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            if (hapticsEnabled) {
+                haptics.performHapticFeedback(
+                    if (analysis.linesCleared > 0) HapticFeedbackType.Confirm
+                    else HapticFeedbackType.SegmentTick,
+                )
+            }
             if (soundEnabled) sounds.play(analysis.linesCleared > 0)
         }
     }
@@ -705,11 +714,12 @@ private fun Board(
                             // move inset/drawing modifiers INSIDE the hit target.
                             .padding(2.dp)
                             .clip(RoundedCornerShape(5.dp))
-                            .background(fill)
+                            .tileFace(fill, raised = id != 0 && !isPreview && !willClear)
                             .border(
                                 1.dp,
                                 when {
                                     scoringAnchor -> scoringAnchorColor
+                                    isPreview && validPreview -> Color.White.copy(alpha = 0.55f)
                                     outlinedAnchor -> highlightColor.copy(alpha = 0.70f)
                                     else -> Color.Transparent
                                 },
@@ -804,10 +814,22 @@ private fun PiecePreview(piece: Piece?, blockSize: Dp = 17.dp) {
                             .size(blockSize)
                             .padding(1.dp)
                             .clip(RoundedCornerShape(3.dp))
-                            .background(if (filled) pieceColor(piece.colorId) else Color.Transparent),
+                            .tileFace(if (filled) pieceColor(piece.colorId) else Color.Transparent, raised = filled),
                     )
                 }
             }
         }
     }
 }
+
+// Cache the brush until the tile changes size or color; never decorate ghost or clear overlays.
+private fun Modifier.tileFace(color: Color, raised: Boolean): Modifier =
+    if (!raised) background(color) else drawWithCache {
+        val face = Brush.verticalGradient(
+            0.00f to lerp(color, Color.White, 0.23f),
+            0.12f to lerp(color, Color.White, 0.08f),
+            0.82f to color,
+            1.00f to lerp(color, Color.Black, 0.25f),
+        )
+        onDrawBehind { drawRect(face) }
+    }
