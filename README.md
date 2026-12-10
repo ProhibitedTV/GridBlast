@@ -11,12 +11,13 @@ GridBlast is a free, open-source block puzzle for **Android 8.0 and up**. It pla
 ## See it in action
 
 <p align="center">
+  <img src="docs/screenshots/android-title-moto.png" width="185" alt="GridBlast title screen with colored block mosaic, Play Classic, How to Play, and Options" />
   <img src="docs/screenshots/android-phone.png" width="200" alt="GridBlast on a standard phone: an empty 8 by 8 board, score, and three shapes" />
   <img src="docs/screenshots/compact-phone.png" width="185" alt="GridBlast on a compact 320dp phone with the board and tray visible" />
   <img src="docs/screenshots/android-tablet.png" width="220" alt="GridBlast on a tablet-sized viewport" />
 </p>
 
-*Standard phone, compact phone, and tablet. These are [real Android emulator captures](https://github.com/ProhibitedTV/GridBlast/actions/runs/42258584585) of the starting board, not mockups or physical-device tests.*
+*The [title screen](https://github.com/ProhibitedTV/GridBlast/pull/88) was captured on an Android 15 emulator with a 1080×2400 Moto-sized display. The standard, compact, and tablet boards are [earlier emulator captures](https://github.com/ProhibitedTV/GridBlast/actions/runs/42258584585), not mockups or physical-device tests.*
 
 ## Try the Android alpha
 
@@ -30,13 +31,15 @@ The game is **not on Google Play yet**. To try the development build:
 
 ## How to play
 
+From the title screen, choose **Play Classic**, **Continue Classic** if you have a saved round, or **How to Play** to read the guide before starting. **New Classic Game** asks before replacing an existing round. Classic is the current game mode.
+
 1. **Place a shape.** Drag it onto the 8×8 board, or tap a piece and then a highlighted cell. Teal marks legal anchors; gold marks moves that clear a line.
 2. **Clear a row or column.** Each block placed earns 1 point. Each cell cleared earns 10 more. When a row and column cross, their shared cell counts once.
 3. **Make room for the next tray.** Use all three pieces to get three more. A fresh tray includes at least one legal placement if any shape can fit. The round ends when none of your available pieces fit.
 
 - **Hint → Place:** Preview a suggested move and its points. The hint prefers a move that keeps the round going. It never places a piece until you confirm.
 - **Undo:** Take back the last successful move, even after game over. Your all-time best score is never reduced.
-- **Pick up where you left off:** The current board, best score, and one-move Undo are saved on your device. Open **Options → How to Play** for the offline guide without resetting the round.
+- **Pick up where you left off:** The current board, best score, and one-move Undo are saved on your device. Use **Options → Main Menu** during a round to return to the title without resetting it. The offline guide also stays available under **Options → How to Play**.
 
 ## Accessibility and privacy
 
