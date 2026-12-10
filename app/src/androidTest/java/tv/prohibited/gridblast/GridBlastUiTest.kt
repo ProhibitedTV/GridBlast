@@ -3,8 +3,11 @@ package tv.prohibited.gridblast
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -51,6 +54,24 @@ class GridBlastUiTest {
         }
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
+    }
+
+    @Test
+    fun settingsLabelsAreAccessibleAndToggleFromTheLabelSide() {
+        compose.onNodeWithTag("options-button").performClick()
+        val sound = compose.onNodeWithTag("sound-switch")
+        sound.assertTextEquals("Sound effects").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch),
+        ).assertIsOff()
+        sound.performTouchInput { click(Offset(center.x * 0.2f, center.y)) }
+        sound.assertIsOn()
+        compose.onNodeWithTag("haptics-switch").assertTextEquals("Vibration").assertIsOn()
+        compose.onNodeWithTag("motion-switch").assertTextEquals("Clear animations").assertIsOn()
+
+        compose.onNodeWithTag("options-done-button").performClick()
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithTag("options-button").performClick()
+        compose.onNodeWithTag("sound-switch").assertIsOn()
     }
 
     /** Load a known legal board to test edges without relying on random pieces. */
