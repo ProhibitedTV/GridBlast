@@ -42,14 +42,17 @@ class SystemBackTest {
         compose.onNodeWithTag("board-cell-0-0").performClick()
         compose.onNodeWithTag("score-value").assertTextEquals("1")
 
+        waitForActivityWindowFocus(focused = true)
         compose.onNodeWithTag("options-button").performClick()
         compose.onNodeWithTag("options-done-button").assertIsDisplayed()
+        waitForActivityWindowFocus(focused = false)
         pressBackKey()
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.onAllNodesWithTag("options-done-button").fetchSemanticsNodes().isEmpty()
         }
         compose.onNodeWithTag("game-board").assertIsDisplayed()
 
+        waitForActivityWindowFocus(focused = true)
         pressBackKey()
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.onAllNodesWithTag("home-continue").fetchSemanticsNodes().isNotEmpty()
@@ -61,6 +64,13 @@ class SystemBackTest {
         compose.onNodeWithTag("undo-button").assertIsEnabled().performClick()
         compose.onNodeWithTag("score-value").assertTextEquals("0")
         compose.onNodeWithTag("best-score-value").assertTextEquals("1")
+    }
+
+    private fun waitForActivityWindowFocus(focused: Boolean) {
+        // A Compose dialog can expose semantics before Android transfers window focus.
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.runOnIdle { compose.activity.window.decorView.hasWindowFocus() == focused }
+        }
     }
 
     private fun pressBackKey() {
