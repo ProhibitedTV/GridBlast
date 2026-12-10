@@ -99,6 +99,12 @@ jobs:
             echo '--- Android platform tools ---'
             adb version
           } | tee app/build/emulator-diagnostics/host-preflight.txt
+      - name: Provision and verify emulator packages
+        run: |
+          python3 scripts/prepare_android_emulator.py \
+            --sdk "$ANDROID_HOME" \
+            --api "${{ matrix.api-level }}" \
+            --diagnostics app/build/emulator-diagnostics
       - name: Run UI tests on Android emulator
         id: android-emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
@@ -109,6 +115,10 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: ${{ matrix.profile || 'pixel_6' }}
+          # Hold API/image, viewport, and full suite fixed; vary only the GPU
+          # backend on the profiles with demonstrated mid-suite transport loss.
+          emulator-options: >-
+            -no-window -gpu ${{ matrix.api-level == 35 && (matrix.form-factor == 'standard' || matrix.form-factor == 'tablet-xhdpi-600dp') && 'swiftshader' || 'swiftshader_indirect' }} -no-snapshot -noaudio -no-boot-anim
           disable-animations: ${{ matrix.form-factor != 'motion-enabled-360dp' }}
           script: sh scripts/android-emulator-tests.sh ${{ matrix.form-factor }}
       # These steps always run after an emulator action failure. They report
