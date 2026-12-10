@@ -279,7 +279,7 @@ class GridBlastUiTest {
     }
 
     @Test
-    fun regularPlacementsShowActualPointsAndUndoClearsFeedback() {
+    fun regularPlacementsShowActualPointsAndUndoAnnouncesRestoration() {
         loadFixture(listOf(0, 9, 1))
         compose.onNodeWithTag("tray-slot-0").performClick()
         compose.onNodeWithTag("board-cell-0-0").performClick()
@@ -299,7 +299,7 @@ class GridBlastUiTest {
         compose.onNodeWithTag("undo-button").performClick()
         compose.onNodeWithTag("score-value").assertTextEquals("1")
         compose.onNodeWithTag("status-message").assertTextEquals(
-            "Drag a shape to the board, or tap to select",
+            "Move undone. Board and tray restored.",
         )
     }
 
