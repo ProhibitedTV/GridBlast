@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -73,6 +74,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -381,13 +383,7 @@ fun GridBlastApp() {
                     }
 
                     Spacer(Modifier.height(if (shortPhone) 6.dp else 12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        ScorePanel(label = "SCORE", value = game.score, modifier = Modifier.weight(1f), compact = shortPhone)
-                        ScorePanel(label = "BEST", value = bestScore, modifier = Modifier.weight(1f), compact = shortPhone)
-                    }
+                    Scoreboard(score = game.score, bestScore = bestScore, compact = shortPhone)
 
                     BoxWithConstraints(
                         modifier = Modifier.fillMaxWidth().weight(1f),
@@ -678,36 +674,84 @@ private fun GridBlastHome(
 // Allocate the full tappable layout bounds, not only Material's outer spacing.
 private fun Modifier.toolbarTouchTarget(): Modifier = sizeIn(minWidth = 48.dp, minHeight = 48.dp)
 
+private val minimumScoreTextSize = 10.sp
+
 @Composable
-private fun ScorePanel(label: String, value: Int, modifier: Modifier = Modifier, compact: Boolean = false) {
-    Column(
-        modifier = modifier
-            .testTag(if (label == "SCORE") "score-panel" else "best-panel")
-            .clip(RoundedCornerShape(14.dp))
-            .background(panelColor)
-            .padding(horizontal = if (compact) 6.dp else 12.dp, vertical = if (compact) 8.dp else 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+private fun Scoreboard(score: Int, bestScore: Int, compact: Boolean) {
+    val gap = 12.dp
+    val horizontalPadding = if (compact) 6.dp else 12.dp
+    val textMeasurer = rememberTextMeasurer()
+    val textStyle = LocalTextStyle.current.copy(fontSize = minimumScoreTextSize, fontWeight = FontWeight.Bold)
+    // Size against the maximum supported score rather than the current score.
+    // That keeps the board from shifting as the player earns points.
+    val minimumScoreWidth = with(LocalDensity.current) {
+        textMeasurer.measure(
+            text = Int.MAX_VALUE.toString(),
+            style = textStyle,
+            softWrap = false,
+            maxLines = 1,
+        ).size.width.toDp() + 2.dp
+    }
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val sideBySideWidth = (maxWidth - gap) / 2f - horizontalPadding * 2
+        if (sideBySideWidth >= minimumScoreWidth) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                ScorePanel("SCORE", score, Modifier.weight(1f), compact)
+                ScorePanel("BEST", bestScore, Modifier.weight(1f), compact)
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                ScorePanel("SCORE", score, Modifier.fillMaxWidth(), compact = true, inline = true)
+                ScorePanel("BEST", bestScore, Modifier.fillMaxWidth(), compact = true, inline = true)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScorePanel(
+    label: String,
+    value: Int,
+    modifier: Modifier,
+    compact: Boolean,
+    inline: Boolean = false,
+) {
+    val panel = modifier
+        .testTag(if (label == "SCORE") "score-panel" else "best-panel")
+        .clip(RoundedCornerShape(14.dp))
+        .background(panelColor)
+        .padding(horizontal = if (compact) 6.dp else 12.dp, vertical = if (inline) 4.dp else if (compact) 8.dp else 12.dp)
+    val title: @Composable () -> Unit = {
         Text(label, fontSize = 12.sp, color = Color(0xFFA9B9D4), fontWeight = FontWeight.SemiBold)
-        // Keep the exact score legible on narrow screens and at Int.MAX_VALUE.
-        // Auto-size only this number; a fixed 28sp value may wrap or overlap BEST.
+    }
+    val valueText: @Composable (Modifier) -> Unit = { textModifier ->
+        val maxSize = if (inline) 18.sp else 28.sp
         Text(
             text = value.toString(),
-            fontSize = 28.sp,
+            fontSize = maxSize,
             autoSize = TextAutoSize.StepBased(
-                minFontSize = 10.sp,
-                maxFontSize = 28.sp,
+                minFontSize = minimumScoreTextSize,
+                maxFontSize = maxSize,
                 stepSize = 1.sp,
             ),
             maxLines = 1,
             softWrap = false,
-            textAlign = TextAlign.Center,
+            textAlign = if (inline) TextAlign.End else TextAlign.Center,
             fontWeight = FontWeight.Bold,
             color = Color.White,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag(if (label == "SCORE") "score-value" else "best-score-value"),
+            modifier = textModifier.testTag(if (label == "SCORE") "score-value" else "best-score-value"),
         )
+    }
+    if (inline) {
+        Row(panel, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            title()
+            valueText(Modifier.weight(1f))
+        }
+    } else {
+        Column(panel, horizontalAlignment = Alignment.CenterHorizontally) {
+            title()
+            valueText(Modifier.fillMaxWidth())
+        }
     }
 }
 
