@@ -1,9 +1,12 @@
 package tv.prohibited.gridblast.ui
 
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -18,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -84,42 +88,9 @@ fun GridBlastSettingsDialog(
                         modifier = Modifier.verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text("Sound effects")
-                            Switch(
-                                checked = soundEnabled,
-                                onCheckedChange = onSoundChanged,
-                                modifier = Modifier.testTag("sound-switch"),
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text("Vibration")
-                            Switch(
-                                checked = hapticsEnabled,
-                                onCheckedChange = onHapticsChanged,
-                                modifier = Modifier.testTag("haptics-switch"),
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text("Clear animations")
-                            Switch(
-                                checked = motionEnabled,
-                                onCheckedChange = onMotionChanged,
-                                modifier = Modifier.testTag("motion-switch"),
-                            )
-                        }
+                        SettingsSwitch("Sound effects", "sound-switch", soundEnabled, onSoundChanged)
+                        SettingsSwitch("Vibration", "haptics-switch", hapticsEnabled, onHapticsChanged)
+                        SettingsSwitch("Clear animations", "motion-switch", motionEnabled, onMotionChanged)
                         Text("Settings and progress stay on this device. No account or internet required.")
                         TextButton(
                             onClick = { page = OptionsPage.HOW_TO_PLAY },
@@ -144,4 +115,27 @@ fun GridBlastSettingsDialog(
             ) { Text(if (page == OptionsPage.SETTINGS) "DONE" else "BACK") }
         },
     )
+}
+
+/** One accessible switch per setting, with the label and switch sharing the full tap target. */
+@Composable
+private fun SettingsSwitch(
+    label: String,
+    tag: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .testTag(tag)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(label, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = null)
+    }
 }
