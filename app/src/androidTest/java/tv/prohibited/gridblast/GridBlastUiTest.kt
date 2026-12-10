@@ -64,12 +64,27 @@ class GridBlastUiTest {
     }
 
     @Test
+    fun homeOptionsAndBestScoreAreAvailableWithoutStartingASave() {
+        // freshGame enters Classic without writing a session; return to the menu.
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithTag("home-continue").assertDoesNotExist()
+        compose.onNodeWithTag("home-best-score").performScrollTo().assertTextEquals("Best score: 0")
+        compose.onNodeWithTag("home-options").performScrollTo().performClick()
+        compose.onNodeWithTag("sound-switch").assertIsOff()
+        compose.onNodeWithTag("options-done-button").performClick()
+        compose.onNodeWithTag("home-continue").assertDoesNotExist()
+        compose.onNodeWithTag("home-classic").performScrollTo().assertIsDisplayed().assertIsEnabled()
+    }
+
+    @Test
     fun homeKeepsSavedGameUnlessPlayerConfirmsReplacement() {
         loadFixture(listOf(0, 9, 1))
         compose.onNodeWithTag("tray-slot-0").performClick()
         compose.onNodeWithTag("board-cell-0-0").performClick()
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithTag("home-title").assertIsDisplayed()
+        compose.onNodeWithTag("home-saved-score").performScrollTo().assertTextEquals("Saved score: 1")
+        compose.onNodeWithTag("home-best-score").performScrollTo().assertTextEquals("Best score: 1")
         compose.onNodeWithTag("home-classic").performScrollTo().performClick()
         compose.onNodeWithTag("cancel-restart").performClick()
         compose.onNodeWithTag("home-continue").performScrollTo().performClick()
