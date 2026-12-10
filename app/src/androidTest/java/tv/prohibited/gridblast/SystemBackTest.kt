@@ -1,0 +1,65 @@
+package tv.prohibited.gridblast
+
+import android.content.Context
+import android.view.KeyEvent
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import tv.prohibited.gridblast.game.GameEngine
+import tv.prohibited.gridblast.game.GameState
+import tv.prohibited.gridblast.game.GameStateCodec
+
+@RunWith(AndroidJUnit4::class)
+class SystemBackTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun backClosesOptionsBeforeReturningHomeAndKeepsSavedMove() {
+        val state = GameState(
+            board = List(64) { 0 },
+            tray = listOf(0, 9, 1).map { GameEngine.pieceFromId(it) },
+            score = 0,
+        )
+        compose.activityRule.scenario.onActivity {
+            it.getSharedPreferences("gridblast", Context.MODE_PRIVATE)
+                .edit().clear().putString("session_v1", GameStateCodec.encode(state)).commit()
+        }
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithTag("home-continue").performScrollTo().performClick()
+        compose.onNodeWithTag("tray-slot-0").performClick()
+        compose.onNodeWithTag("board-cell-0-0").performClick()
+        compose.onNodeWithTag("score-value").assertTextEquals("1")
+
+        compose.onNodeWithTag("options-button").performClick()
+        compose.onNodeWithTag("options-done-button").assertIsDisplayed()
+        pressBackKey()
+        compose.onNodeWithTag("options-done-button").assertDoesNotExist()
+        compose.onNodeWithTag("game-board").assertIsDisplayed()
+
+        pressBackKey()
+        compose.onNodeWithTag("game-board").assertDoesNotExist()
+        compose.onNodeWithTag("home-continue").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithTag("score-value").assertTextEquals("1")
+        compose.onNodeWithTag("tray-slot-0").assertContentDescriptionEquals("Empty shape slot")
+        compose.onNodeWithTag("undo-button").assertIsEnabled().performClick()
+        compose.onNodeWithTag("score-value").assertTextEquals("0")
+        compose.onNodeWithTag("best-score-value").assertTextEquals("1")
+    }
+
+    private fun pressBackKey() {
+        // Drive the platform input path, not the activity's Back dispatcher.
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitForIdle()
+    }
+}
