@@ -313,7 +313,10 @@ class GridBlastUiTest {
         val root = compose.onRoot().getUnclippedBoundsInRoot()
         assertTrue("score must stay inside the viewport", scoreBox.left >= root.left)
         assertTrue("best must stay inside the viewport", bestBox.right <= root.right)
-        assertTrue("score and best cannot overlap", scoreBox.right <= bestBox.left)
+        assertTrue("score and best cannot overlap",
+            scoreBox.right <= bestBox.left || scoreBox.bottom <= bestBox.top)
+        assertTrue("both scores must stay inside the viewport",
+            scoreBox.top >= root.top && bestBox.bottom <= root.bottom)
         // A single line can be taller than 40dp at 200% Android font scale.
         // Verify the actual rendering, including clipping, rather than its height.
         for (tag in listOf("score-value", "best-score-value")) {
