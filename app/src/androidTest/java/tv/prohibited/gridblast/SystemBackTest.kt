@@ -1,12 +1,13 @@
 package tv.prohibited.gridblast
 
 import android.content.Context
-import android.view.KeyEvent
+import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -44,10 +45,15 @@ class SystemBackTest {
         compose.onNodeWithTag("options-button").performClick()
         compose.onNodeWithTag("options-done-button").assertIsDisplayed()
         pressBackKey()
-        compose.onNodeWithTag("options-done-button").assertDoesNotExist()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithTag("options-done-button").fetchSemanticsNodes().isEmpty()
+        }
         compose.onNodeWithTag("game-board").assertIsDisplayed()
 
         pressBackKey()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithTag("home-continue").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag("game-board").assertDoesNotExist()
         compose.onNodeWithTag("home-continue").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithTag("score-value").assertTextEquals("1")
@@ -58,8 +64,12 @@ class SystemBackTest {
     }
 
     private fun pressBackKey() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.waitForIdleSync()
+        val automation = instrumentation.uiAutomation
         // Drive the platform input path, not the activity's Back dispatcher.
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-        compose.waitForIdle()
+        ParcelFileDescriptor.AutoCloseInputStream(
+            automation.executeShellCommand("input keyevent KEYCODE_BACK"),
+        ).use { it.readBytes() }
     }
 }
