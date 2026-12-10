@@ -328,6 +328,8 @@ fun GridBlastApp() {
         if (!playing) {
             GridBlastHome(
                 savedScore = game.score.takeIf { hasSavedGame },
+                bestScore = bestScore,
+                compact = shortPhone || configuration.fontScale >= 1.5f,
                 onContinue = { playing = true },
                 onClassic = {
                     if (hasSavedGame) confirmRestart = true else playing = true
@@ -617,27 +619,34 @@ fun GridBlastApp() {
 @Composable
 private fun GridBlastHome(
     savedScore: Int?,
+    bestScore: Int,
+    compact: Boolean,
     onContinue: () -> Unit,
     onClassic: () -> Unit,
     onOptions: () -> Unit,
 ) {
+    val cardShape = RoundedCornerShape(22.dp)
+    val buttonShape = RoundedCornerShape(14.dp)
+    val muted = Color(0xFFBAC8E0)
     Surface(modifier = Modifier.fillMaxSize(), color = backgroundColor) {
         Box(
-            modifier = Modifier.fillMaxSize().systemBarsPadding(),
+            modifier = Modifier.fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF233653), backgroundColor, Color(0xFF0B1121)),
+                    ),
+                )
+                .systemBarsPadding(),
             contentAlignment = Alignment.Center,
         ) {
             Column(
                 modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
-                    .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = if (compact) 12.dp else 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 16.dp),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(1, 2, 3, 5).forEach { index ->
-                        val shape = RoundedCornerShape(6.dp)
-                        Box(Modifier.size(18.dp).background(pieceColor(index), shape))
-                    }
-                }
+                GridBlastMark(compact)
                 Text(
                     "GridBlast",
                     modifier = Modifier.testTag("home-title").semantics { heading() },
@@ -646,24 +655,112 @@ private fun GridBlastHome(
                     color = highlightColor,
                     textAlign = TextAlign.Center,
                 )
-                Text("Place shapes. Clear lines.", textAlign = TextAlign.Center)
-                Spacer(Modifier.height(4.dp))
-                val action = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                if (savedScore != null) {
-                    Button(onClick = onContinue, modifier = action.testTag("home-continue")) {
-                        Text("Continue Classic", textAlign = TextAlign.Center)
+                Text(
+                    "Place shapes. Clear lines.",
+                    color = muted,
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(cardShape)
+                        .background(panelColor)
+                        .border(1.dp, Color(0xFF435675), cardShape)
+                        .padding(if (compact) 12.dp else 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        "CLASSIC",
+                        color = highlightColor,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        "Fit blocks into the grid. Chase your best score.",
+                        color = muted,
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    val action = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    if (savedScore != null) {
+                        Text(
+                            "Saved score: ${savedScore}",
+                            modifier = Modifier.testTag("home-saved-score"),
+                            textAlign = TextAlign.Center,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Button(
+                            onClick = onContinue,
+                            modifier = action.testTag("home-continue"),
+                            shape = buttonShape,
+                        ) {
+                            Text("Continue Classic", textAlign = TextAlign.Center)
+                        }
+                        OutlinedButton(
+                            onClick = onClassic,
+                            modifier = action.testTag("home-classic"),
+                            shape = buttonShape,
+                        ) {
+                            Text("New Classic Game", textAlign = TextAlign.Center)
+                        }
+                    } else {
+                        Button(
+                            onClick = onClassic,
+                            modifier = action.testTag("home-classic"),
+                            shape = buttonShape,
+                        ) {
+                            Text("Play Classic", textAlign = TextAlign.Center)
+                        }
                     }
-                    Text("Saved score: $savedScore", textAlign = TextAlign.Center)
-                    OutlinedButton(onClick = onClassic, modifier = action.testTag("home-classic")) {
-                        Text("New Classic Game", textAlign = TextAlign.Center)
-                    }
-                } else {
-                    Button(onClick = onClassic, modifier = action.testTag("home-classic")) {
-                        Text("Play Classic", textAlign = TextAlign.Center)
-                    }
+                    Text(
+                        "Best score: ${bestScore}",
+                        modifier = Modifier.testTag("home-best-score"),
+                        textAlign = TextAlign.Center,
+                        color = scoringAnchorColor,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
-                TextButton(onClick = onOptions, modifier = action.testTag("home-options")) {
-                    Text("Options")
+                TextButton(
+                    onClick = onOptions,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .testTag("home-options"),
+                ) {
+                    Text("Options", textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
+}
+
+/** A decorative, static block mosaic using the same palette as the game board. */
+@Composable
+private fun GridBlastMark(compact: Boolean) {
+    val tile = if (compact) 12.dp else 20.dp
+    val tileShape = RoundedCornerShape(4.dp)
+    val pattern = remember {
+        listOf(
+            listOf(0, 1, 1, 0, 3),
+            listOf(2, 1, 5, 5, 3),
+            listOf(2, 2, 0, 5, 3),
+        )
+    }
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF111B30))
+            .border(1.dp, Color(0xFF435675), RoundedCornerShape(16.dp))
+            .padding(if (compact) 6.dp else 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        pattern.forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                row.forEach { id ->
+                    Box(
+                        Modifier.size(tile)
+                            .background(if (id == 0) emptyCellColor else pieceColor(id), tileShape),
+                    )
                 }
             }
         }
