@@ -1,7 +1,13 @@
 package tv.prohibited.gridblast
 
 import android.content.Context
+import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
+import android.view.inspector.WindowInspector
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -58,14 +64,14 @@ class SystemBackTest {
         // the application is not receiving device input.
         compose.onNodeWithTag("options-button").assertIsDisplayed().performTouchInput { click() }
         compose.onNodeWithTag("options-done-button").assertIsDisplayed()
-        waitForActivityWindowFocus(focused = false)
+        waitForInputWindow(dialog = true)
         pressBackKey()
         waitForDeviceTransition("first Back dismisses Options") {
             compose.onAllNodesWithTag("options-done-button").fetchSemanticsNodes().isEmpty()
         }
         compose.onNodeWithTag("game-board").assertIsDisplayed()
 
-        waitForActivityWindowFocus(focused = true)
+        waitForInputWindow(dialog = false)
         pressBackKey()
         waitForDeviceTransition("second Back returns home") {
             compose.onAllNodesWithTag("home-continue").fetchSemanticsNodes().isNotEmpty()
@@ -79,10 +85,23 @@ class SystemBackTest {
         compose.onNodeWithTag("best-score-value").assertTextEquals("1")
     }
 
-    private fun waitForActivityWindowFocus(focused: Boolean) {
-        // A Compose dialog can expose semantics before Android transfers window focus.
-        waitForDeviceTransition("activity window focus = $focused") {
-            compose.runOnIdle { compose.activity.window.decorView.hasWindowFocus() == focused }
+    private fun waitForInputWindow(dialog: Boolean) {
+        // Compose can expose dialog semantics while WindowManager still has no input target.
+        // On API 29+ require positive focus on a dialog window before injecting Back.
+        waitForDeviceTransition(if (dialog) "Options window receives focus" else "activity receives focus") {
+            compose.runOnIdle {
+                val activityDecor = compose.activity.window.decorView
+                if (!dialog) {
+                    activityDecor.hasWindowFocus()
+                } else if (Build.VERSION.SDK_INT >= 29) {
+                    !activityDecor.hasWindowFocus() && WindowInspector.getGlobalWindowViews().any {
+                        it !== activityDecor &&
+                            it.hasWindowFocus()
+                    }
+                } else {
+                    !activityDecor.hasWindowFocus()
+                }
+            }
         }
     }
 
@@ -91,11 +110,12 @@ class SystemBackTest {
             compose.waitUntil(timeoutMillis = 5_000, condition = ready)
         } catch (failure: ComposeTimeoutException) {
             val focus = runCatching {
-                runDeviceCommand("dumpsys -t 2 window windows")
+                runDeviceCommand("dumpsys -t 3 window")
                     .lineSequence()
                     .filter { "mCurrentFocus=" in it || "mFocusedApp=" in it }
                     .take(4)
                     .joinToString("; ") { it.trim() }
+                    .ifBlank { "no focus fields reported" }
             }.getOrDefault("unavailable")
             throw AssertionError("Timed out: $description. Android window focus: $focus", failure)
         }
@@ -109,7 +129,16 @@ class SystemBackTest {
     private fun pressBackKey() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.waitForIdleSync()
-        // Drive the platform input path, not the activity's Back dispatcher.
-        runDeviceCommand("input keyevent KEYCODE_BACK")
+        // Inject an actual Android key, and fail at dispatch if either event is refused.
+        val downTime = SystemClock.uptimeMillis()
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            val event = KeyEvent(
+                downTime, SystemClock.uptimeMillis(), action, KeyEvent.KEYCODE_BACK,
+                0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD,
+            )
+            check(instrumentation.uiAutomation.injectInputEvent(event, true)) {
+                "Android rejected Back key action $action"
+            }
+        }
     }
 }
