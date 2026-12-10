@@ -43,6 +43,10 @@ jobs:
           # Android's three-button navigation changes available viewport insets.
           - api-level: 35
             form-factor: three-button-360dp
+          # Combine compact height, maximum text and legacy navigation insets.
+          - api-level: 35
+            form-factor: short-max-font-three-button-360dp
+            profile: 'Nexus 5'
           # Animations enabled (most other CI profiles deliberately suppress them).
           - api-level: 35
             form-factor: motion-enabled-360dp
@@ -96,7 +100,7 @@ jobs:
           api-level: ${{ matrix.api-level }}
           arch: x86_64
           target: google_apis
-          profile: pixel_6
+          profile: ${{ matrix.profile || 'pixel_6' }}
           disable-animations: ${{ matrix.form-factor != 'motion-enabled-360dp' }}
           script: sh scripts/android-emulator-tests.sh ${{ matrix.form-factor }}
       # These steps always run after an emulator action failure. They report
