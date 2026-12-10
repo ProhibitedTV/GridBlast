@@ -2,15 +2,18 @@ package tv.prohibited.gridblast
 
 import android.content.Context
 import android.os.ParcelFileDescriptor
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Rule
@@ -51,19 +54,20 @@ class SystemBackTest {
         compose.onNodeWithTag("board-cell-0-0").performClick()
         compose.onNodeWithTag("score-value").assertTextEquals("1")
 
-        waitForActivityWindowFocus(focused = true)
-        compose.onNodeWithTag("options-button").performClick()
+        // Tap the actual control. A semantics click can invoke Options even while
+        // the application is not receiving device input.
+        compose.onNodeWithTag("options-button").assertIsDisplayed().performTouchInput { click() }
         compose.onNodeWithTag("options-done-button").assertIsDisplayed()
         waitForActivityWindowFocus(focused = false)
         pressBackKey()
-        compose.waitUntil(timeoutMillis = 5_000) {
+        waitForDeviceTransition("first Back dismisses Options") {
             compose.onAllNodesWithTag("options-done-button").fetchSemanticsNodes().isEmpty()
         }
         compose.onNodeWithTag("game-board").assertIsDisplayed()
 
         waitForActivityWindowFocus(focused = true)
         pressBackKey()
-        compose.waitUntil(timeoutMillis = 5_000) {
+        waitForDeviceTransition("second Back returns home") {
             compose.onAllNodesWithTag("home-continue").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("game-board").assertDoesNotExist()
@@ -77,18 +81,35 @@ class SystemBackTest {
 
     private fun waitForActivityWindowFocus(focused: Boolean) {
         // A Compose dialog can expose semantics before Android transfers window focus.
-        compose.waitUntil(timeoutMillis = 5_000) {
+        waitForDeviceTransition("activity window focus = $focused") {
             compose.runOnIdle { compose.activity.window.decorView.hasWindowFocus() == focused }
         }
     }
 
+    private fun waitForDeviceTransition(description: String, ready: () -> Boolean) {
+        try {
+            compose.waitUntil(timeoutMillis = 5_000, condition = ready)
+        } catch (failure: ComposeTimeoutException) {
+            val focus = runCatching {
+                runDeviceCommand("dumpsys -t 2 window windows")
+                    .lineSequence()
+                    .filter { "mCurrentFocus=" in it || "mFocusedApp=" in it }
+                    .take(4)
+                    .joinToString("; ") { it.trim() }
+            }.getOrDefault("unavailable")
+            throw AssertionError("Timed out: $description. Android window focus: $focus", failure)
+        }
+    }
+
+    private fun runDeviceCommand(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(
+            InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command),
+        ).bufferedReader().use { it.readText() }
+
     private fun pressBackKey() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.waitForIdleSync()
-        val automation = instrumentation.uiAutomation
         // Drive the platform input path, not the activity's Back dispatcher.
-        ParcelFileDescriptor.AutoCloseInputStream(
-            automation.executeShellCommand("input keyevent KEYCODE_BACK"),
-        ).use { it.readBytes() }
+        runDeviceCommand("input keyevent KEYCODE_BACK")
     }
 }
