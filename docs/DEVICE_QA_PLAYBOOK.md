@@ -22,6 +22,7 @@ The [GitHub Actions emulator matrix](https://github.com/ProhibitedTV/GridBlast/a
 | API 35 / Android 15 | 360×640 at 160dpi (360dp wide) | 1.3 | Short screen + large text; fit board, controls and modal actions |
 | API 35 / Android 15 | 360×800 at 160dpi | 1.0 | **Airplane mode + system dark theme**, no network entitlement |
 | API 35 / Android 15 | 360×800 at 160dpi | 1.0 | **Three-button system navigation**, different usable insets; physical system Back behavior remains a manual QA gate |
+| API 35 / Android 15 | 360x640 at 160dpi | 2.0 | **Maximum text + three-button navigation**; stressed board, toolbar, drag and Options layout |
 | API 35 / Android 15 | 360×800 at 160dpi | 1.0 | **System animations enabled**; 250 reproducible random input events |
 | API 35 / Android 15 | 360×800 at 160dpi | 1.0 | **Real A→B APK update-in-place** with identical temporary signer, versionCode 10001→10002, preserved active board/tray/score/Undo |
 | API 36 / Android 16 | Standard Pixel-style phone | 1.0 | Modern platform/target-SDK regression |
