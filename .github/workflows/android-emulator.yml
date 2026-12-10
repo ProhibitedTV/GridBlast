@@ -26,6 +26,14 @@ jobs:
             form-factor: standard
           - api-level: 35
             form-factor: standard
+          # Match the local Moto-sized phone and higher-density tablet viewport.
+          # These are screen profiles, not vendor firmware or real hardware.
+          - api-level: 35
+            form-factor: tall-phone-432dp
+            profile: 'Nexus 5'
+          - api-level: 35
+            form-factor: tablet-xhdpi-600dp
+            profile: 'Nexus 5'
           - api-level: 35
             form-factor: compact-320dp
           - api-level: 35
@@ -96,7 +104,7 @@ jobs:
           api-level: ${{ matrix.api-level }}
           arch: x86_64
           target: google_apis
-          profile: pixel_6
+          profile: ${{ matrix.profile || 'pixel_6' }}
           disable-animations: ${{ matrix.form-factor != 'motion-enabled-360dp' }}
           script: sh scripts/android-emulator-tests.sh ${{ matrix.form-factor }}
       # These steps always run after an emulator action failure. They report
