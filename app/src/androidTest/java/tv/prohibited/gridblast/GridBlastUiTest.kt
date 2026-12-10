@@ -58,6 +58,30 @@ class GridBlastUiTest {
         }
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
+        compose.onNodeWithTag("home-title").assertIsDisplayed().assertTextEquals("GridBlast")
+        compose.onNodeWithTag("home-continue").assertDoesNotExist()
+        compose.onNodeWithTag("home-classic").performScrollTo().performClick()
+    }
+
+    @Test
+    fun homeKeepsSavedGameUnlessPlayerConfirmsReplacement() {
+        loadFixture(listOf(0, 9, 1))
+        compose.onNodeWithTag("tray-slot-0").performClick()
+        compose.onNodeWithTag("board-cell-0-0").performClick()
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithTag("home-title").assertIsDisplayed()
+        compose.onNodeWithTag("home-classic").performScrollTo().performClick()
+        compose.onNodeWithTag("cancel-restart").performClick()
+        compose.onNodeWithTag("home-continue").performScrollTo().performClick()
+        compose.onNodeWithTag("score-value").assertTextEquals("1")
+        compose.onNodeWithTag("tray-slot-0").assertContentDescriptionEquals("Empty shape slot")
+        compose.onNodeWithTag("undo-button").assertIsEnabled()
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithTag("home-classic").performScrollTo().performClick()
+        compose.onNodeWithTag("confirm-restart").performClick()
+        compose.onNodeWithTag("score-value").assertTextEquals("0")
+        compose.onNodeWithTag("best-score-value").assertTextEquals("1")
+        compose.onNodeWithTag("undo-button").assertIsNotEnabled()
     }
 
     @Test
@@ -389,7 +413,7 @@ class GridBlastUiTest {
         assertNull(legal.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
         compose.onNodeWithTag("tray-slot-0").performClick()
         compose.onNodeWithTag("status-message").assertTextEquals(
-            "Tap an outlined cell to place, or drag your shape",
+            "Tap an outlined square to place",
         )
         legal.assertIsEnabled().assertContentDescriptionEquals(
             "Row 1, column 1: place selected shape",
@@ -456,7 +480,7 @@ class GridBlastUiTest {
         compose.onNodeWithTag("board-cell-0-0").assertIsNotEnabled()
         compose.onNodeWithTag("tray-slot-1").performClick()
         compose.onNodeWithTag("status-message").assertTextEquals(
-            "Tap an outlined cell to place, or drag your shape",
+            "Tap an outlined square to place",
         )
         compose.onNodeWithTag("board-cell-0-0").assertIsEnabled().performClick()
         compose.onNodeWithTag("score-value").assertTextEquals("1")
@@ -694,7 +718,9 @@ class GridBlastUiTest {
         compose.onNodeWithTag("tray-slot-0").performClick()
         compose.onNodeWithTag("board-cell-0-0").performClick()
         compose.onNodeWithTag("new-game-button").performClick()
+        compose.onNodeWithText("This clears your board, current score, and Undo. Your best score stays.").assertIsDisplayed()
         compose.onNodeWithTag("cancel-restart").performClick()
+        compose.onNodeWithTag("undo-button").assertIsEnabled()
         val score = compose.activity.getSharedPreferences("gridblast", Context.MODE_PRIVATE)
             .getInt("best_score", 0)
         compose.onNodeWithTag("score-value").assertTextEquals(score.toString())

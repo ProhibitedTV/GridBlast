@@ -1,6 +1,14 @@
 package tv.prohibited.gridblast.ui
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.heading
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -17,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -126,15 +135,13 @@ fun GridBlastApp() {
     }
     // History and the current board are saved as one atomic preference value.
     // Legacy alpha installs continue to load their existing session_v1 snapshot.
-    var history by remember(preferences) {
-        mutableStateOf(
-            GameHistoryCodec.decode(preferences.getString("history_v1", null))
-                ?: GameHistory(
-                    GameStateCodec.decode(preferences.getString("session_v1", null))
-                        ?: GameEngine.newGame(),
-                ),
-        )
+    val savedHistory = remember(preferences) {
+        GameHistoryCodec.decode(preferences.getString("history_v1", null))
+            ?: GameStateCodec.decode(preferences.getString("session_v1", null))?.let { GameHistory(it) }
     }
+    var history by remember(preferences) { mutableStateOf(savedHistory ?: GameHistory.newGame()) }
+    var hasSavedGame by remember(preferences) { mutableStateOf(savedHistory != null) }
+    var playing by rememberSaveable { mutableStateOf(false) }
     val game = history.current
     var bestScore by remember(preferences) {
         mutableIntStateOf(maxOf(game.score, preferences.getInt("best_score", 0)))
@@ -192,7 +199,22 @@ fun GridBlastApp() {
         }
     }
 
+    fun showHome() {
+        selectedSlot = -1
+        suggestedMove = null
+        activeDrag = null
+        flashCells = emptySet()
+        placementMessage = ""
+        invalidDropMessage = ""
+        playing = false
+    }
+
+    BackHandler(enabled = playing && !showSettings && !confirmRestart && !game.gameOver) {
+        showHome()
+    }
+
     fun persist(updated: GameHistory) {
+        hasSavedGame = true
         val updatedBest = maxOf(bestScore, updated.current.score)
         bestScore = updatedBest
         preferences.edit()
@@ -209,6 +231,7 @@ fun GridBlastApp() {
         suggestedMove = null
         activeDrag = null
         confirmRestart = false
+        playing = true
         flashCells = emptySet()
         placementMessage = "New game started. Best score kept."
         placementSequence++
@@ -302,7 +325,16 @@ fun GridBlastApp() {
             surface = panelColor,
         ),
     ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = backgroundColor) {
+        if (!playing) {
+            GridBlastHome(
+                savedScore = game.score.takeIf { hasSavedGame },
+                onContinue = { playing = true },
+                onClassic = {
+                    if (hasSavedGame) confirmRestart = true else playing = true
+                },
+                onOptions = { showSettings = true },
+            )
+        } else Surface(modifier = Modifier.fillMaxSize(), color = backgroundColor) {
             Box(
                 modifier = Modifier.fillMaxSize().onGloballyPositioned {
                     rootPosition = it.positionInWindow()
@@ -404,8 +436,8 @@ fun GridBlastApp() {
                                 activeDrag != null -> "Drop your shape onto the board"
                                 selectedSlot >= 0 && !selectedPieceHasMove ->
                                     "That shape has no open space. Choose another or press HINT"
-                                selectedSlot >= 0 -> "Tap an outlined cell to place, or drag your shape"
-                                else -> "Drag a shape to the board, or tap to select"
+                                selectedSlot >= 0 -> "Tap an outlined square to place"
+                                else -> "Tap a shape or drag it onto the board"
                             },
                             color = Color(0xFFCAD5E8),
                             textAlign = TextAlign.Start,
@@ -558,14 +590,14 @@ fun GridBlastApp() {
             AlertDialog(
                 onDismissRequest = { confirmRestart = false },
                 title = { Text("Start a new game?") },
-                text = { Text("Your current score will be reset. Your best score will be kept.") },
+                text = { Text("This clears your board, current score, and Undo. Your best score stays.") },
                 confirmButton = { TextButton(onClick = ::resetGame, modifier = Modifier.testTag("confirm-restart")) { Text("RESTART") } },
                 dismissButton = { TextButton(onClick = { confirmRestart = false }, modifier = Modifier.testTag("cancel-restart")) { Text("CANCEL") } },
             )
         }
-        if (game.gameOver && !confirmRestart) {
+        if (playing && game.gameOver && !confirmRestart) {
             AlertDialog(
-                onDismissRequest = {},
+                onDismissRequest = ::showHome,
                 title = { Text("No more moves") },
                 text = { Text("Final score: ${game.score}. Ready for another round?") },
                 confirmButton = { TextButton(onClick = ::resetGame) { Text("PLAY AGAIN") } },
@@ -578,6 +610,62 @@ fun GridBlastApp() {
                     }
                 },
             )
+        }
+    }
+}
+
+@Composable
+private fun GridBlastHome(
+    savedScore: Int?,
+    onContinue: () -> Unit,
+    onClassic: () -> Unit,
+    onOptions: () -> Unit,
+) {
+    Surface(modifier = Modifier.fillMaxSize(), color = backgroundColor) {
+        Box(
+            modifier = Modifier.fillMaxSize().systemBarsPadding(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(1, 2, 3, 5).forEach { index ->
+                        val shape = RoundedCornerShape(6.dp)
+                        Box(Modifier.size(18.dp).background(pieceColor(index), shape))
+                    }
+                }
+                Text(
+                    "GridBlast",
+                    modifier = Modifier.testTag("home-title").semantics { heading() },
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Black,
+                    color = highlightColor,
+                    textAlign = TextAlign.Center,
+                )
+                Text("Place shapes. Clear lines.", textAlign = TextAlign.Center)
+                Spacer(Modifier.height(4.dp))
+                val action = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                if (savedScore != null) {
+                    Button(onClick = onContinue, modifier = action.testTag("home-continue")) {
+                        Text("Continue Classic", textAlign = TextAlign.Center)
+                    }
+                    Text("Saved score: $savedScore", textAlign = TextAlign.Center)
+                    OutlinedButton(onClick = onClassic, modifier = action.testTag("home-classic")) {
+                        Text("New Classic Game", textAlign = TextAlign.Center)
+                    }
+                } else {
+                    Button(onClick = onClassic, modifier = action.testTag("home-classic")) {
+                        Text("Play Classic", textAlign = TextAlign.Center)
+                    }
+                }
+                TextButton(onClick = onOptions, modifier = action.testTag("home-options")) {
+                    Text("Options")
+                }
+            }
         }
     }
 }

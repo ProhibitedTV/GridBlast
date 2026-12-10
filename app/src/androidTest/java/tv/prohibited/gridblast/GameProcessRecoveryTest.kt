@@ -74,6 +74,7 @@ class GameProcessRecoveryTest {
         }
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
+        compose.onNodeWithTag("home-continue").performClick()
         compose.onNodeWithTag("score-value").assertTextEquals("0")
         compose.onNodeWithTag("tray-slot-0").performClick()
         compose.onNodeWithTag("board-cell-0-0").performClick()
@@ -110,6 +111,7 @@ class GameProcessRecoveryTest {
         assertEquals(expectedHistory().current, GameStateCodec.decode(prefs.getString("session_v1", null)))
         assertEquals(1, prefs.getInt("best_score", -1))
 
+        compose.onNodeWithTag("home-continue").performClick()
         compose.onNodeWithTag("score-value").assertTextEquals("1")
         compose.onNodeWithTag("best-score-value").assertTextEquals("1")
         compose.onNodeWithTag("tray-slot-0")
