@@ -89,6 +89,7 @@ import tv.prohibited.gridblast.game.GameState
 import tv.prohibited.gridblast.game.GameStateCodec
 import tv.prohibited.gridblast.game.MoveHint
 import tv.prohibited.gridblast.game.Piece
+import tv.prohibited.gridblast.game.StarterPuzzlePack
 import tv.prohibited.gridblast.game.spokenGeometry
 
 private val backgroundColor = Color(0xFF10172A)
@@ -142,6 +143,11 @@ fun GridBlastApp() {
     var history by remember(preferences) { mutableStateOf(savedHistory ?: GameHistory.newGame()) }
     var hasSavedGame by remember(preferences) { mutableStateOf(savedHistory != null) }
     var playing by rememberSaveable { mutableStateOf(false) }
+    var puzzleRoute by rememberSaveable { mutableStateOf<String?>(null) }
+    var completedPuzzles by remember(preferences) {
+        mutableStateOf(preferences.getStringSet("puzzle_completions_v1", emptySet()).orEmpty().toSet())
+    }
+    BackHandler(enabled = puzzleRoute != null) { puzzleRoute = if (puzzleRoute == "pack") null else "pack" }
     val game = history.current
     var bestScore by remember(preferences) {
         mutableIntStateOf(maxOf(game.score, preferences.getInt("best_score", 0)))
@@ -325,7 +331,21 @@ fun GridBlastApp() {
             surface = panelColor,
         ),
     ) {
-        if (!playing) {
+        val puzzle = StarterPuzzlePack.puzzles.firstOrNull { it.id == puzzleRoute }
+        if (puzzle != null) {
+            PuzzlePlayScreen(
+                puzzle = puzzle,
+                onSolved = { id ->
+                    if (id !in completedPuzzles) {
+                        completedPuzzles = completedPuzzles + id
+                        preferences.edit().putStringSet("puzzle_completions_v1", completedPuzzles).apply()
+                    }
+                },
+                onBack = { puzzleRoute = "pack" },
+            )
+        } else if (puzzleRoute == "pack") {
+            PuzzlePackScreen(completedPuzzles, onChoose = { puzzleRoute = it }, onBack = { puzzleRoute = null })
+        } else if (!playing) {
             GridBlastHome(
                 savedScore = game.score.takeIf { hasSavedGame },
                 bestScore = bestScore,
@@ -336,6 +356,7 @@ fun GridBlastApp() {
                 },
                 onOptions = { menuEntry = GridBlastMenuEntry.OPTIONS },
                 onHelp = { menuEntry = GridBlastMenuEntry.HELP },
+                onPuzzles = { puzzleRoute = "pack" },
             )
         } else Surface(modifier = Modifier.fillMaxSize(), color = backgroundColor) {
             Box(
@@ -636,6 +657,7 @@ private fun GridBlastHome(
     onClassic: () -> Unit,
     onOptions: () -> Unit,
     onHelp: () -> Unit,
+    onPuzzles: () -> Unit,
 ) {
     val cardShape = RoundedCornerShape(22.dp)
     val buttonShape = RoundedCornerShape(14.dp)
@@ -734,6 +756,8 @@ private fun GridBlastHome(
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
+                OutlinedButton(onClick = onPuzzles, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .testTag("home-puzzles"), shape = buttonShape) { Text("Puzzle Pack") }
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -828,7 +852,7 @@ private fun ScorePanel(label: String, value: Int, modifier: Modifier = Modifier,
 }
 
 @Composable
-private fun Board(
+internal fun Board(
     game: GameState,
     previewPiece: Piece?,
     previewClears: Set<Int>,
@@ -942,7 +966,7 @@ private fun Board(
 }
 
 @Composable
-private fun TrayPiece(
+internal fun TrayPiece(
     piece: Piece?,
     slot: Int,
     selected: Boolean,
