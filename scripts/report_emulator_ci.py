@@ -22,6 +22,7 @@ INFRA_SIGNATURES = (
     re.compile(r"adb: .*device .* not found", re.I),
     re.compile(r"unable to connect to adb daemon", re.I),
     re.compile(r"failed to connect to localhost:5554", re.I),
+    re.compile(r"could not connect to TCP port 5554: Connection refused", re.I),
 )
 ASSERTION_SIGNATURES = (
     re.compile(r"\b(?:java\.lang\.)?AssertionError:", re.I),
@@ -31,9 +32,13 @@ ASSERTION_SIGNATURES = (
 )
 
 
-def failing_test_cases(build_dir: Path) -> int:
-    """Count explicit JUnit failure/error nodes, not generic Gradle failures."""
-    total = 0
+AGP_INCOMPLETE_RUN = re.compile(r"Test run failed to complete\. Expected \d+ tests, received \d+")
+AGP_ABORTED_TEST = "Test failed with status -1"
+
+
+def junit_failure_counts(build_dir: Path) -> tuple[int, int]:
+    """Return genuine failed cases and AGP's interrupted-run placeholders."""
+    failed = interrupted = 0
     roots = (build_dir / "outputs/androidTest-results", build_dir / "test-results")
     for directory in roots:
         if not directory.exists():
@@ -43,10 +48,44 @@ def failing_test_cases(build_dir: Path) -> int:
                 root = ET.parse(xml_file).getroot()
             except (ET.ParseError, OSError):
                 continue
-            for case in root.iter("testcase"):
-                if any(child.tag in ("failure", "error") for child in case):
-                    total += 1
-    return total
+
+            def entries(case: ET.Element) -> list[ET.Element]:
+                return [child for child in case if child.tag in ("failure", "error")]
+
+            def diagnostic(entry: ET.Element) -> str:
+                return (entry.text or entry.get("message") or "").strip()
+
+            def incomplete_marker(case: ET.Element, entry: ET.Element) -> bool:
+                return (
+                    case.get("classname") == "android-test"
+                    and case.get("name") == "testRunFailed"
+                    and AGP_INCOMPLETE_RUN.fullmatch(diagnostic(entry)) is not None
+                )
+
+            cases = list(root.iter("testcase"))
+            incomplete_run = any(incomplete_marker(case, entry) for case in cases for entry in entries(case))
+            for case in cases:
+                failures = entries(case)
+                if not failures:
+                    continue
+                if all(
+                    incomplete_marker(case, entry)
+                    or (
+                        incomplete_run
+                        and diagnostic(entry) == AGP_ABORTED_TEST
+                        and not (entry.get("type") or "").strip()
+                        and (entry.get("message") or "").strip() in ("", AGP_ABORTED_TEST)
+                    )
+                    for entry in failures
+                ):
+                    interrupted += 1
+                else:
+                    failed += 1
+    return failed, interrupted
+
+
+def failing_test_cases(build_dir: Path) -> int:
+    return junit_failure_counts(build_dir)[0]
 
 
 def classify(outcome: str, phase: str, log: str, failed_tests: int = 0) -> tuple[str, str]:
@@ -97,7 +136,7 @@ def main() -> None:
     phase = phase_file.read_text(encoding="utf-8").strip() if phase_file.exists() else ""
     test_log = directory / "gradle-connected-test.log"
     log = test_log.read_text(encoding="utf-8", errors="replace") if test_log.exists() else ""
-    assertion_count = failing_test_cases(Path("app/build"))
+    assertion_count, interruption_count = junit_failure_counts(Path("app/build"))
     label, details = classify(args.outcome, phase, log, assertion_count)
 
     report = (
@@ -105,7 +144,8 @@ def main() -> None:
         f"- **Action outcome:** {args.outcome} (unchanged by diagnostics)\n"
         f"- **Advisory classification:** {label}\n"
         f"- **Last recorded phase:** {phase or 'script not started'}\n"
-        f"- **JUnit test cases with explicit failures/errors:** {assertion_count}\n\n"
+        f"- **JUnit test cases with explicit failures/errors:** {assertion_count}\n"
+        f"- **JUnit interrupted-run placeholders:** {interruption_count}\n\n"
         f"{details}\n\n"
         "The full emulator action log remains the source of truth. "
         "Passing assertions, real save recovery and APK upgrade checks are never waived. "
