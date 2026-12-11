@@ -95,7 +95,8 @@ internal fun GridBlastSettingsDialog(
                     ) {
                         SettingsSwitch("Sound effects", "sound-switch", soundEnabled, onSoundChanged)
                         SettingsSwitch("Vibration", "haptics-switch", hapticsEnabled, onHapticsChanged)
-                        SettingsSwitch("Clear animations", "motion-switch", motionEnabled, onMotionChanged)
+                        SettingsSwitch("Motion effects", "motion-switch", motionEnabled, onMotionChanged)
+                        Text("Applies to the title screen and line clears.")
                         Text("Settings and progress stay on this device. No account or internet required.")
                         TextButton(
                             onClick = { page = OptionsPage.HOW_TO_PLAY },

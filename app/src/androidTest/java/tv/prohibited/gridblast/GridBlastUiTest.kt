@@ -106,6 +106,20 @@ class GridBlastUiTest {
     }
 
     @Test
+    fun titleMotionCanBeTurnedOffFromOptionsWithoutStartingASave() {
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithTag("home-options").performScrollTo().performClick()
+        compose.onNodeWithTag("motion-switch").assertIsOn().performClick()
+        compose.onNodeWithTag("motion-switch").assertIsOff()
+        compose.onNodeWithTag("options-done-button").performClick()
+        compose.onNodeWithTag("home-title").assertIsDisplayed()
+        compose.onNodeWithTag("home-continue").assertDoesNotExist()
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithTag("home-options").performScrollTo().performClick()
+        compose.onNodeWithTag("motion-switch").assertIsOff()
+    }
+
+    @Test
     fun homeKeepsSavedGameUnlessPlayerConfirmsReplacement() {
         loadFixture(listOf(0, 9, 1))
         compose.onNodeWithTag("tray-slot-0").performClick()
@@ -138,7 +152,7 @@ class GridBlastUiTest {
         sound.performTouchInput { click(Offset(center.x * 0.2f, center.y)) }
         sound.assertIsOn()
         compose.onNodeWithTag("haptics-switch").assertTextEquals("Vibration").assertIsOn()
-        compose.onNodeWithTag("motion-switch").assertTextEquals("Clear animations").assertIsOn()
+        compose.onNodeWithTag("motion-switch").assertTextEquals("Motion effects").assertIsOn()
 
         compose.onNodeWithTag("options-done-button").performClick()
         compose.activityRule.scenario.recreate()

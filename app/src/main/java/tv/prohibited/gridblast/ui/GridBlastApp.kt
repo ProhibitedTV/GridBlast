@@ -330,6 +330,7 @@ fun GridBlastApp() {
                 savedScore = game.score.takeIf { hasSavedGame },
                 bestScore = bestScore,
                 compact = shortPhone || configuration.fontScale >= 1.5f,
+                motionEnabled = motionEnabled,
                 onContinue = { playing = true },
                 onClassic = {
                     if (hasSavedGame) confirmRestart = true else playing = true
@@ -632,6 +633,7 @@ private fun GridBlastHome(
     savedScore: Int?,
     bestScore: Int,
     compact: Boolean,
+    motionEnabled: Boolean,
     onContinue: () -> Unit,
     onClassic: () -> Unit,
     onOptions: () -> Unit,
@@ -651,6 +653,7 @@ private fun GridBlastHome(
                 .systemBarsPadding(),
             contentAlignment = Alignment.Center,
         ) {
+            TitleBoardBackdrop(motionEnabled)
             Column(
                 modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
                     .verticalScroll(rememberScrollState())
