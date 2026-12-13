@@ -83,6 +83,7 @@ Aim for a **320dp-width phone, a common midrange phone, a modern Android 16 devi
 4. Attempt NEW after scoring, cancel, then repeat and confirm. Cancel must retain the session; confirm starts a fresh round and preserves best score.
 5. Turn sound off and on and toggle vibration and motion separately, recreate the activity, then force-stop/reopen; all three settings must persist.
 6. Repeatedly tap/drag while clear animation is finishing. Check that no taps are lost, score is consistent, and game state remains valid after restart.
+7. With a saved move and Undo available, open Options from the board. Use the device's Back button or gesture once to close Options, and again to return to the title screen. Choose **Continue Classic** and check that the board, score, and Undo are unchanged. The emulator sends a Back key event; it does not validate physical gesture ergonomics.
 
 ## C. Accessibility and device behavior
 
