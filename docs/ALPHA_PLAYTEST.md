@@ -8,7 +8,7 @@ GridBlast is an **original, free, ad-free, offline Android block puzzle** in act
 2. Select a **successful run on `main`** (not an unreviewed PR or failed run).
 3. Find **Artifacts → GridBlast-debug** at the bottom of that run and download the ZIP.
 4. Extract `app-debug.apk` from the ZIP. On Android, open that APK in your Files app and follow the install prompt. Android may ask you to allow **Install unknown apps** for Files or your browser; you can turn that permission off again immediately afterward.
-5. Open **GridBlast**. No sign-in or internet connection is required to play.
+5. Open **GridBlast**, then choose **Play Classic**. Select **Continue Classic** instead if you want to resume an existing game. No sign-in or internet connection is required.
 
 **Security and compatibility:** Only use artifacts linked from this official repository. This is a development-signed sideload build, not a Google Play download; Android may display a sideload warning. Don't disable Play Protect or other system protections to install it. Android 8.0+ is the configured minimum, but physical compatibility is **not yet verified** across all devices. Existing installs signed with a different key may require uninstalling before installing this debug build; uninstalling clears local game progress.
 
@@ -20,8 +20,8 @@ Artifacts expire automatically. If the latest run has no artifact, use an earlie
 
 - Play a round using **drag**, then try **tap-to-select and tap-to-place**. Do the outlines make sense?
 - Complete rows and columns, try **HINT → PLACE**, and use **UNDO** after placing a shape.
-- Close and reopen the app after making moves. Do your board, score and Undo checkpoint restore?
-- Test **Options → How to Play**, optional audio, vibration and clear animations. Check accessibility with TalkBack if you use it.
+- Make a move, then use **Options → Main Menu → Continue Classic**. Check that the board, score, and Undo checkpoint are unchanged. Close and reopen the app and check those again.
+- Open **How to Play** from the title without starting a round. In-game **Options** also has the guide and controls for audio, vibration, and clear animations. Check accessibility with TalkBack if you use it.
 - Try at least a few rounds and tell us whether the controls feel good, whether the piece distribution seems fair, and whether you would play again.
 
 ## Send feedback
